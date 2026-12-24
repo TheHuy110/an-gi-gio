@@ -5,3 +5,5 @@ Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. HCMC o
 - Render user content with `el()`/textContent only, never innerHTML.
 - Anonymous sign-ins count as `authenticated`: admin rights come only from the `admins` table (`is_admin()`).
 - Any schema change goes in `supabase/schema.sql` (re-runnable) with RLS and explicit grants.
+- Never scrape data: take only what the pasted link's URL or an allowed API gives; the rest is typed by hand.
+- New places and user-filled empty fields stay hidden until an admin approves them.
