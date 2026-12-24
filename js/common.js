@@ -21,7 +21,11 @@ export function el(tag, props = {}, ...children) {
 
 export const photoUrl = (path) => db.storage.from('photos').getPublicUrl(path).data.publicUrl;
 export const directionsUrl = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
-export const hoursText = (p) => (p.open_time && p.close_time ? `${p.open_time.slice(0, 5)} – ${p.close_time.slice(0, 5)}` : 'Chưa rõ giờ');
+export function hoursText(p) {
+  if (!p.open_time || !p.close_time) return 'Chưa rõ giờ';
+  if (p.open_time === p.close_time) return 'Mở 24 giờ';
+  return `${p.open_time.slice(0, 5)} – ${p.close_time.slice(0, 5)}`;
+}
 
 export function isOpenNow(p, date = new Date()) {
   if (!p.open_time || !p.close_time) return false;
