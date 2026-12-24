@@ -37,7 +37,37 @@ create or replace function public.pending_count() returns bigint
 language sql stable security definer set search_path = '' as
 $$ select count(*) from public.places where submitted_by = auth.uid() and status = 'pending' $$;
 
-create or replace view public.places_with_rating with (security_invoker = true) as
+-- Chỉ bắt buộc tên và vị trí; phần còn lại cộng đồng bổ sung dần.
+alter table public.places alter column dishes drop not null;
+alter table public.places alter column dish_type drop not null;
+alter table public.places alter column district drop not null;
+alter table public.places add column if not exists gmaps_url text;
+alter table public.places drop constraint if exists places_gmaps_url_check;
+alter table public.places add constraint places_gmaps_url_check check (char_length(gmaps_url) <= 2000
+  and gmaps_url ~ '^https://(maps\.app\.goo\.gl/|goo\.gl/maps/|(www\.)?google\.com(\.vn)?/maps|maps\.google\.com(\.vn)?[/?])');
+
+-- Thông tin người dùng bổ sung, chờ admin duyệt.
+create table if not exists public.suggestions (
+  id uuid primary key default gen_random_uuid(),
+  place_id uuid not null references public.places(id) on delete cascade,
+  dishes text[] check (cardinality(dishes) between 1 and 15 and char_length(array_to_string(dishes, ',')) <= 600),
+  dish_type text check (char_length(dish_type) <= 40),
+  district text check (char_length(district) <= 40),
+  address text check (char_length(address) <= 200),
+  open_time time,
+  close_time time,
+  gmaps_url text check (char_length(gmaps_url) <= 2000
+    and gmaps_url ~ '^https://(maps\.app\.goo\.gl/|goo\.gl/maps/|(www\.)?google\.com(\.vn)?/maps|maps\.google\.com(\.vn)?[/?])'),
+  photos text[] not null default '{}' check (cardinality(photos) <= 3 and array_to_string(photos, ',') ~ '^[0-9a-z,./-]*$'),
+  submitted_by uuid not null default auth.uid(),
+  created_at timestamptz not null default now(),
+  check ((open_time is null) = (close_time is null)),
+  check (num_nonnulls(dishes, dish_type, district, address, open_time, gmaps_url) > 0 or cardinality(photos) > 0)
+);
+
+-- Xóa view trước vì thêm cột vào places làm đổi thứ tự cột.
+drop view if exists public.places_with_rating;
+create view public.places_with_rating with (security_invoker = true) as
 select p.*,
        coalesce(round(avg(r.stars), 1), 0)::float as rating,
        count(r.stars)::int as rating_count
@@ -101,3 +131,48 @@ create policy photos_admin_read on storage.objects for select to authenticated
 drop policy if exists photos_admin_delete on storage.objects;
 create policy photos_admin_delete on storage.objects for delete to authenticated
   using (bucket_id = 'photos' and public.is_admin());
+
+-- Bổ sung thông tin.
+create or replace function public.pending_suggestions() returns bigint
+language sql stable security definer set search_path = '' as
+$$ select count(*) from public.suggestions where submitted_by = auth.uid() $$;
+
+-- Duyệt: chỉ điền vào ô còn trống, không ghi đè thông tin đã có.
+create or replace function public.approve_suggestion(suggestion_id uuid) returns void
+language plpgsql security definer set search_path = '' as
+$$
+begin
+  if not public.is_admin() then raise exception 'not allowed'; end if;
+  update public.places p set
+    dishes = coalesce(p.dishes, s.dishes),
+    dish_type = coalesce(p.dish_type, s.dish_type),
+    district = coalesce(p.district, s.district),
+    address = coalesce(p.address, s.address),
+    open_time = coalesce(p.open_time, s.open_time),
+    close_time = coalesce(p.close_time, s.close_time),
+    gmaps_url = coalesce(p.gmaps_url, s.gmaps_url),
+    photos = case when cardinality(p.photos) = 0 then s.photos else p.photos end
+  from public.suggestions s
+  where s.id = suggestion_id and p.id = s.place_id;
+  delete from public.suggestions where id = suggestion_id;
+end
+$$;
+
+alter table public.suggestions enable row level security;
+revoke all on public.suggestions from anon, authenticated;
+grant select, insert, delete on public.suggestions to authenticated;
+revoke execute on function public.approve_suggestion(uuid) from public, anon;
+grant execute on function public.approve_suggestion(uuid), public.pending_suggestions() to authenticated;
+
+drop policy if exists suggestions_read on public.suggestions;
+create policy suggestions_read on public.suggestions for select to authenticated
+  using (submitted_by = auth.uid() or public.is_admin());
+
+drop policy if exists suggestions_add on public.suggestions;
+create policy suggestions_add on public.suggestions for insert to authenticated
+  with check (submitted_by = auth.uid() and public.pending_suggestions() < 20
+    and exists (select 1 from public.places p where p.id = place_id and p.status = 'approved'));
+
+drop policy if exists suggestions_admin_delete on public.suggestions;
+create policy suggestions_admin_delete on public.suggestions for delete to authenticated
+  using (public.is_admin());

@@ -1,4 +1,5 @@
 import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, directionsUrl } from './common.js';
+import { suggestBox } from './suggest.js';
 import { DISH_TYPES, DISTRICTS } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -51,6 +52,7 @@ function card(p) {
     el('p', {}, el('strong', { textContent: score }), dist, isOpenNow(p) ? el('span', { className: 'open', textContent: ' · Đang mở' }) : null),
     el('div', { className: 'row' }, el('span', { textContent: 'Bạn chấm:' }), stars),
     el('a', { className: 'btn', href: directionsUrl(p), target: '_blank', rel: 'noopener', textContent: 'Chỉ đường' }),
+    suggestBox(p),
   ]);
 }
 
@@ -62,7 +64,7 @@ function render(fit = true) {
     (!type || p.dish_type === type) &&
     (!district || p.district === district) &&
     (!$('open').checked || isOpenNow(p)) &&
-    (!q || plain(`${p.name} ${p.dishes.join(' ')}`).includes(q)));
+    (!q || plain(`${p.name} ${(p.dishes || []).join(' ')}`).includes(q)));
 
   const sort = $('sort').value;
   if (sort === 'rating') shown.sort((a, b) => b.rating - a.rating || b.rating_count - a.rating_count);

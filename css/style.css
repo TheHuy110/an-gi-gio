@@ -22,6 +22,9 @@ button, .btn { cursor: pointer; }
 .card.picked { outline: 3px solid var(--accent); }
 .card h3 { margin: 8px 0 0; }
 .card p { margin: 6px 0; }
+summary { cursor: pointer; color: var(--accent); }
+details form { margin-top: 8px; }
+details input, details select { width: 100%; min-width: 0; }
 .photos { display: flex; gap: 6px; overflow-x: auto; }
 .photos img { height: 140px; border-radius: 8px; display: block; }
 .meta { color: var(--muted); font-size: .9rem; }

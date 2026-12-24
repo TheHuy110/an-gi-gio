@@ -19,6 +19,31 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+// Thu nhỏ ảnh trước khi tải lên để tiết kiệm dung lượng.
+async function shrink(file) {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Không xử lý được ảnh'))), 'image/jpeg', 0.75));
+}
+
+// Tải tối đa 3 ảnh vào thư mục của người dùng, trả về danh sách đường dẫn.
+export async function uploadPhotos(userId, files) {
+  const paths = [];
+  for (const file of files) {
+    const path = `${userId}/${crypto.randomUUID()}.jpg`;
+    const { error } = await db.storage.from('photos').upload(path, await shrink(file), { contentType: 'image/jpeg' });
+    if (error) throw error;
+    paths.push(path);
+  }
+  return paths;
+}
+
+export const inHcmc = (lat, lng) => lat >= 10.3 && lat <= 11.2 && lng >= 106.3 && lng <= 107.1;
+export const splitDishes = (text) => text.split(',').map((s) => s.trim()).filter(Boolean);
 export const photoUrl = (path) => db.storage.from('photos').getPublicUrl(path).data.publicUrl;
 export const directionsUrl = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
 export function hoursText(p) {
@@ -67,9 +92,10 @@ export function placeCard(p, extra = []) {
       el('a', { href: photoUrl(path), target: '_blank', rel: 'noopener' },
         el('img', { src: photoUrl(path), alt: `Ảnh ${p.name}`, loading: 'lazy' })))) : null,
     el('h3', { textContent: p.name }),
-    el('p', { className: 'meta', textContent: `${p.dish_type} · ${p.district} · ${hoursText(p)}` }),
-    el('p', { textContent: p.dishes.join(', ') }),
+    el('p', { className: 'meta', textContent: [p.dish_type, p.district, hoursText(p)].filter(Boolean).join(' · ') }),
+    p.dishes?.length ? el('p', { textContent: p.dishes.join(', ') }) : null,
     p.address ? el('p', { className: 'meta', textContent: p.address }) : null,
+    p.gmaps_url ? el('p', {}, el('a', { href: p.gmaps_url, target: '_blank', rel: 'noopener', textContent: 'Mở trong Google Maps' })) : null,
     ...extra,
   );
 }
