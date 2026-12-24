@@ -1,0 +1,14 @@
+# Gói Supabase miễn phí tạm dừng sau 1 tuần không hoạt động; gọi nhẹ 2 ngày một lần.
+name: keep-supabase-awake
+on:
+  schedule:
+    - cron: '17 3 */2 * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: >
+          curl -fsS "https://rceumtuawvdvsmgxzgvo.supabase.co/rest/v1/places?select=id&limit=1"
+          -H "apikey: sb_publishable_18oQU_3WlvuxJZBnIwEqDg_ofPGXh59"

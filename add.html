@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thêm quán · Ăn Gì Giờ</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header><h1><a href="./">Ăn Gì Giờ</a></h1><a href="./">← Danh sách</a></header>
+  <main class="narrow">
+    <h2>Thêm quán</h2>
+    <form id="form">
+      <label>Tên quán *<input name="name" required maxlength="120"></label>
+      <label>Món (cách nhau bằng dấu phẩy) *<input name="dishes" required maxlength="500" placeholder="Phở bò, Bò viên"></label>
+      <label>Loại món *<select name="dish_type" required></select></label>
+      <label>Quận *<select name="district" required></select></label>
+      <label>Địa chỉ<input name="address" maxlength="200"></label>
+      <div class="row">
+        <label>Mở cửa<input name="open_time" type="time"></label>
+        <label>Đóng cửa<input name="close_time" type="time"></label>
+      </div>
+      <p class="meta">Mở 24 giờ: nhập giờ mở và giờ đóng giống nhau.</p>
+      <p>Vị trí * — bấm lên bản đồ để ghim quán.</p>
+      <button type="button" id="locate">📍 Tôi đang ở quán</button>
+      <div id="map" class="map"></div>
+      <label>Ảnh quán hoặc menu (tối đa 3)<input name="photos" type="file" accept="image/*" multiple></label>
+      <button type="submit">Gửi quán</button>
+      <p id="status" role="status"></p>
+    </form>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="js/add.js"></script>
+</body>
+</html>

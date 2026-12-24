@@ -1,0 +1,32 @@
+:root { --bg: #fffaf4; --card: #fff; --text: #2b2118; --muted: #756a60; --accent: #c2410c; --line: #eadfd3; }
+@media (prefers-color-scheme: dark) { :root { --bg: #17130f; --card: #221c17; --text: #f3ebe2; --muted: #ad9f91; --accent: #fb8c4a; --line: #3a3028; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+header, main, footer { max-width: 1000px; margin: 0 auto; padding: 12px 16px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+h1 { margin: 0; font-size: 1.6rem; }
+h1 a { color: var(--accent); text-decoration: none; }
+a { color: var(--accent); }
+.narrow { max-width: 620px; }
+input, select, button, .btn { font: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
+button, .btn { cursor: pointer; }
+.btn, button[type=submit], #surprise { display: inline-block; background: var(--accent); border-color: var(--accent); color: var(--bg); text-decoration: none; }
+.danger { color: #dc2626; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.filters input[type=search] { flex: 1 1 220px; }
+.check { display: flex; align-items: center; gap: 6px; }
+.map { height: 320px; border-radius: 12px; border: 1px solid var(--line); isolation: isolate; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; overflow-wrap: anywhere; }
+.card.picked { outline: 3px solid var(--accent); }
+.card h3 { margin: 8px 0 0; }
+.card p { margin: 6px 0; }
+.photos { display: flex; gap: 6px; overflow-x: auto; }
+.photos img { height: 140px; border-radius: 8px; display: block; }
+.meta { color: var(--muted); font-size: .9rem; }
+.open { color: #16a34a; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.stars button { border: 0; background: none; padding: 0 2px; font-size: 1.4rem; color: var(--accent); }
+form label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+form .map { margin: 12px 0; }

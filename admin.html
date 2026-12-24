@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Quản trị · Ăn Gì Giờ</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header><h1><a href="./">Ăn Gì Giờ</a></h1><a href="./">← Danh sách</a></header>
+  <main class="narrow">
+    <h2>Quản trị</h2>
+    <form id="login" hidden>
+      <label>Email<input name="email" type="email" required autocomplete="username"></label>
+      <label>Mật khẩu<input name="password" type="password" required autocomplete="current-password"></label>
+      <button type="submit">Đăng nhập</button>
+    </form>
+    <p id="status" role="status">Đang tải…</p>
+    <div id="panel" hidden>
+      <button type="button" id="logout">Đăng xuất</button>
+      <h3>Chờ duyệt</h3>
+      <section id="pending" class="list"></section>
+      <h3>Đã duyệt</h3>
+      <section id="approved" class="list"></section>
+    </div>
+  </main>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>
