@@ -86,12 +86,12 @@ export const getPosition = () => new Promise((resolve, reject) => {
   );
 });
 
-export function placeCard(p, extra = []) {
+export function placeCard(p, extra = [], { photos = true } = {}) {
   // Chưa có link thì tạo link tìm trên Google Maps theo tên + địa chỉ.
   const mapsUrl = p.gmaps_url || (p.address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.address}`)}` : null);
   return el('article', { className: 'card' },
-    p.photos.length ? el('div', { className: 'photos' }, ...p.photos.map((path) =>
+    photos && p.photos.length ? el('div', { className: 'photos' }, ...p.photos.map((path) =>
       el('a', { href: photoUrl(path), target: '_blank', rel: 'noopener' },
         el('img', { src: photoUrl(path), alt: `Ảnh ${p.name}`, loading: 'lazy' })))) : null,
     el('h3', { textContent: p.name }),

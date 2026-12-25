@@ -1,19 +1,23 @@
-import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, directionsUrl } from './common.js';
+import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, directionsUrl, photoUrl } from './common.js';
 import { suggestBox } from './suggest.js';
-import { DISH_TYPES, DISTRICTS } from './config.js';
+import { DISH_TYPES, DISTRICTS, GROUPS, typeInfo } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const fill = (select, all, values) => select.append(new Option(all, ''), ...values.map((v) => new Option(v)));
-fill($('type'), 'Tất cả loại món', DISH_TYPES);
 fill($('district'), 'Tất cả quận', DISTRICTS);
 
 const map = makeMap('map');
 const markers = L.layerGroup().addTo(map);
+const pins = new Map();
 let places = [];
 let mine = new Map(); // đánh giá của trình duyệt này
 let here = null;
 let shown = [];
 const cards = new Map();
+let group = '';
+let selected = null; // id quán đang mở trên bản đồ
+let inDialog = null; // { id, menu } đang mở trong hộp thoại
+let needFit = false;
 
 // Bỏ dấu để gõ "pho" vẫn tìm ra "Phở".
 const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
@@ -36,24 +40,80 @@ async function rate(place, stars) {
     if (error) throw error;
     await load();
     render(false);
+    if (inDialog) openDialog(places.find((p) => p.id === inDialog.id), inDialog.menu);
   } catch (e) {
     alert(`Chưa lưu được đánh giá: ${e.message}`);
   }
 }
 
+// Ảnh đại diện theo loại; chưa có file ảnh thì chỉ hiện emoji.
+function thumb(p) {
+  const [emoji, slug, g] = typeInfo(p.dish_type);
+  return el('div', { className: `thumb ${g || ''}` }, el('span', { textContent: emoji }),
+    el('img', { src: `img/types/${slug}.webp`, alt: '', loading: 'lazy', onerror: (e) => e.target.remove() }));
+}
+
+const directions = (p) => el('a', { className: 'btn', href: directionsUrl(p), target: '_blank', rel: 'noopener', textContent: 'Chỉ đường' });
+const score = (p) => (p.rating_count ? `★ ${p.rating.toFixed(1)} (${p.rating_count})` : 'Chưa có đánh giá');
+
+// Thẻ gọn: ảnh, tên, điểm, trạng thái. Thông tin còn lại nằm trong "Chi tiết" / "Menu".
 function card(p) {
-  const my = mine.get(p.id) || 0;
-  const stars = el('div', { className: 'stars' }, ...[1, 2, 3, 4, 5].map((n) => el('button', {
-    type: 'button', textContent: n <= my ? '★' : '☆', ariaLabel: `${n} sao`, onclick: () => rate(p, n),
-  })));
-  const score = p.rating_count ? `★ ${p.rating.toFixed(1)} (${p.rating_count} lượt)` : 'Chưa có đánh giá';
-  const dist = here ? ` · cách ${distanceKm(here, [p.lat, p.lng]).toFixed(1)} km` : '';
-  return placeCard(p, [
-    el('p', {}, el('strong', { textContent: score }), dist, isOpenNow(p) ? el('span', { className: 'open', textContent: ' · Đang mở' }) : null),
-    el('div', { className: 'row' }, el('span', { textContent: 'Bạn chấm:' }), stars),
-    el('a', { className: 'btn', href: directionsUrl(p), target: '_blank', rel: 'noopener', textContent: 'Chỉ đường' }),
-    suggestBox(p),
-  ]);
+  const dist = here ? ` · ${distanceKm(here, [p.lat, p.lng]).toFixed(1)} km` : '';
+  return el('article', { className: 'card' },
+    thumb(p),
+    el('div', { className: 'body' },
+      el('h3', { textContent: p.name }),
+      el('p', { className: 'meta' }, el('strong', { textContent: score(p) }), dist,
+        isOpenNow(p) ? el('span', { className: 'open', textContent: ' · Đang mở' }) : null),
+      el('div', { className: 'row' },
+        el('button', { type: 'button', textContent: 'Chi tiết', onclick: () => openDialog(p) }),
+        el('button', { type: 'button', textContent: 'Menu', onclick: () => openDialog(p, true) }),
+        directions(p))));
+}
+
+function openDialog(p, menu = false) {
+  inDialog = { id: p.id, menu };
+  let content;
+  if (menu) {
+    content = el('div', {}, el('h3', { textContent: p.name }),
+      p.dishes?.length ? el('p', { textContent: p.dishes.join(', ') }) : null,
+      ...p.photos.map((path) => el('a', { href: photoUrl(path), target: '_blank', rel: 'noopener' },
+        el('img', { className: 'menu-photo', src: photoUrl(path), alt: `Ảnh ${p.name}` }))),
+      p.photos.length ? null : el('p', { className: 'meta', textContent: 'Chưa có ảnh menu. Bạn có thể bổ sung trong "Chi tiết".' }));
+  } else {
+    const my = mine.get(p.id) || 0;
+    const stars = el('div', { className: 'stars' }, ...[1, 2, 3, 4, 5].map((n) => el('button', {
+      type: 'button', textContent: n <= my ? '★' : '☆', ariaLabel: `${n} sao`, onclick: () => rate(p, n),
+    })));
+    content = placeCard(p, [
+      el('p', {}, el('strong', { textContent: score(p) })),
+      el('div', { className: 'row' }, el('span', { textContent: 'Bạn chấm:' }), stars),
+      directions(p),
+      suggestBox(p),
+    ], { photos: false });
+  }
+  $('dialog-body').replaceChildren(content);
+  if (!$('dialog').open) $('dialog').showModal();
+}
+
+function select(p) {
+  selected = p?.id ?? null;
+  $('sheet').hidden = !p;
+  for (const [id, marker] of pins) marker.getElement()?.classList.toggle('active', id === selected);
+  if (!p) return;
+  $('sheet').replaceChildren(card(p),
+    el('button', { type: 'button', className: 'close', textContent: '✕', ariaLabel: 'Đóng', onclick: () => select(null) }));
+  map.panInside([p.lat, p.lng], { paddingTopLeft: [30, 30], paddingBottomRight: [30, $('sheet').offsetHeight + 40] });
+}
+
+function pinIcon(p) {
+  const [emoji, , g] = typeInfo(p.dish_type);
+  return L.divIcon({ className: 'pin-wrap', html: el('div', { className: `pin ${g || ''}`, textContent: emoji }), iconSize: [38, 38], iconAnchor: [19, 19] });
+}
+
+function fitMap() {
+  needFit = $('map-view').hidden;
+  if (!needFit && shown.length) map.fitBounds(shown.map((p) => [p.lat, p.lng]), { padding: [40, 40], maxZoom: 15 });
 }
 
 function render(fit = true) {
@@ -61,6 +121,7 @@ function render(fit = true) {
   const type = $('type').value;
   const district = $('district').value;
   shown = places.filter((p) =>
+    (!group || typeInfo(p.dish_type)[2] === group) &&
     (!type || p.dish_type === type) &&
     (!district || p.district === district) &&
     (!$('open').checked || isOpenNow(p)) &&
@@ -74,16 +135,45 @@ function render(fit = true) {
   cards.clear();
   $('list').replaceChildren(...shown.map((p) => { const c = card(p); cards.set(p.id, c); return c; }));
   markers.clearLayers();
+  pins.clear();
   for (const p of shown) {
-    L.marker([p.lat, p.lng]).addTo(markers)
-      .bindPopup(el('div', {}, el('strong', { textContent: p.name }), el('br'),
-        el('a', { href: directionsUrl(p), target: '_blank', rel: 'noopener', textContent: 'Chỉ đường' })))
-      .on('click', () => cards.get(p.id).scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    pins.set(p.id, L.marker([p.lat, p.lng], { icon: pinIcon(p), title: p.name }).addTo(markers).on('click', () => select(p)));
   }
   if (here) L.circleMarker(here, { radius: 8 }).addTo(markers).bindPopup('Bạn đang ở đây');
-  if (fit && shown.length) map.fitBounds(shown.map((p) => [p.lat, p.lng]), { padding: [30, 30], maxZoom: 15 });
+  if (fit) fitMap();
+  select(shown.find((p) => p.id === selected) || null);
   $('status').textContent = shown.length ? `${shown.length} quán` : 'Chưa có quán nào phù hợp.';
 }
+
+// Chọn nhóm lớn thì ô "Loại" chỉ còn các loại trong nhóm đó.
+function setGroup(value) {
+  group = value;
+  const types = DISH_TYPES.filter((t) => !group || typeInfo(t)[2] === group);
+  $('type').replaceChildren();
+  fill($('type'), 'Tất cả loại', types);
+  $('type').hidden = types.length < 2;
+  for (const button of $('groups').children) button.ariaPressed = String(button.value === group);
+}
+$('groups').append(...Object.entries({ '': '🔥 Tất cả', ...GROUPS }).map(([value, text]) => el('button', {
+  type: 'button', value, textContent: text, className: value, onclick: () => { setGroup(value); render(); },
+})));
+setGroup('');
+
+function setView(list) {
+  $('list').hidden = !list;
+  $('map-view').hidden = list;
+  $('view-list').ariaPressed = String(list);
+  $('view-map').ariaPressed = String(!list);
+  if (list) return;
+  map.invalidateSize();
+  if (needFit) fitMap();
+}
+$('view-map').addEventListener('click', () => setView(false));
+$('view-list').addEventListener('click', () => setView(true));
+map.on('click', () => select(null));
+$('close').addEventListener('click', () => $('dialog').close());
+$('dialog').addEventListener('click', (e) => { if (e.target === $('dialog')) $('dialog').close(); });
+$('dialog').addEventListener('close', () => { inDialog = null; });
 
 for (const id of ['q', 'type', 'district', 'open']) $(id).addEventListener('input', () => render());
 $('sort').addEventListener('change', async () => {
@@ -95,6 +185,11 @@ $('sort').addEventListener('change', async () => {
 $('surprise').addEventListener('click', () => {
   if (!shown.length) return;
   const p = shown[Math.floor(Math.random() * shown.length)];
+  if ($('list').hidden) {
+    map.setView([p.lat, p.lng], 16, { animate: false });
+    select(p);
+    return;
+  }
   const c = cards.get(p.id);
   document.querySelector('.card.picked')?.classList.remove('picked');
   c.classList.add('picked');

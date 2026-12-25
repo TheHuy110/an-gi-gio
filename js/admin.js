@@ -28,7 +28,7 @@ const card = (p) => placeCard(p, [
     el('button', { type: 'button', className: 'danger', textContent: 'Xóa', onclick: () => remove(p) })),
 ]);
 
-const LABELS = { dishes: 'Món', dish_type: 'Loại món', district: 'Quận', address: 'Địa chỉ', gmaps_url: 'Google Maps' };
+const LABELS = { dishes: 'Món', dish_type: 'Loại', district: 'Quận', address: 'Địa chỉ', gmaps_url: 'Google Maps' };
 
 // Duyệt chỉ điền ô còn trống; ảnh thừa được xóa khỏi kho.
 async function decide(s, place, approve) {

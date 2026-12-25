@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#140d0a">
   <title>Ăn Gì Giờ</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
@@ -13,21 +14,40 @@
     <a class="btn" href="add.html">+ Thêm quán</a>
   </header>
   <main>
+    <nav id="groups" class="groups" aria-label="Nhóm"></nav>
     <section class="filters">
       <input id="q" type="search" placeholder="Tìm món hoặc tên quán…" aria-label="Tìm món hoặc tên quán">
-      <select id="type" aria-label="Loại món"></select>
-      <select id="district" aria-label="Quận"></select>
-      <select id="sort" aria-label="Sắp xếp">
-        <option value="new">Mới nhất</option>
-        <option value="rating">Đánh giá cao</option>
-        <option value="near">Gần tôi nhất</option>
-      </select>
-      <label class="check"><input id="open" type="checkbox"> Đang mở cửa</label>
+      <select id="type" aria-label="Loại"></select>
       <button id="surprise" type="button">🎲 Ăn gì giờ?</button>
+      <details class="more">
+        <summary>Bộ lọc</summary>
+        <div class="filters">
+          <select id="district" aria-label="Quận"></select>
+          <select id="sort" aria-label="Sắp xếp">
+            <option value="new">Mới nhất</option>
+            <option value="rating">Đánh giá cao</option>
+            <option value="near">Gần tôi nhất</option>
+          </select>
+          <label class="check"><input id="open" type="checkbox"> Đang mở cửa</label>
+        </div>
+      </details>
     </section>
-    <div id="map" class="map"></div>
-    <p id="status" role="status">Đang tải…</p>
-    <section id="list" class="list"></section>
+    <div class="bar">
+      <p id="status" role="status">Đang tải…</p>
+      <div class="views">
+        <button id="view-map" type="button" aria-pressed="true">🗺️ Bản đồ</button>
+        <button id="view-list" type="button" aria-pressed="false">☰ Danh sách</button>
+      </div>
+    </div>
+    <div id="map-view" class="map-view">
+      <div id="map" class="map"></div>
+      <div id="sheet" class="sheet" hidden></div>
+    </div>
+    <section id="list" class="list" hidden></section>
+    <dialog id="dialog">
+      <button id="close" type="button" class="close" aria-label="Đóng">✕</button>
+      <div id="dialog-body"></div>
+    </dialog>
   </main>
   <footer><a href="admin.html">Quản trị</a></footer>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>

@@ -14,8 +14,8 @@ const select = (name, values) => {
 
 export function suggestBox(p) {
   const fields = [
-    !p.dishes?.length && label('Món (cách nhau bằng dấu phẩy)', input('dishes', { maxLength: 500 })),
-    !p.dish_type && label('Loại món', select('dish_type', DISH_TYPES)),
+    !p.dishes?.length && p.dish_type !== 'Chơi' && label('Món (cách nhau bằng dấu phẩy)', input('dishes', { maxLength: 500 })),
+    !p.dish_type && label('Loại', select('dish_type', DISH_TYPES)),
     !p.district && label('Quận', select('district', DISTRICTS)),
     !p.address && label('Địa chỉ', input('address', { maxLength: 200 })),
     !p.open_time && label('Mở cửa', input('open_time', { type: 'time' })),
