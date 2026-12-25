@@ -1,5 +1,6 @@
 import { db, ensureUser, makeMap, getPosition, uploadPhotos, inHcmc, splitDishes } from './common.js';
 import { findMapsUrl, isShortLink, parseMapsUrl, addressQueries } from './gmaps.js';
+import { guessDistrict } from './district.js';
 import { DISH_TYPES, DISTRICTS } from './config.js';
 
 const form = document.getElementById('form');
@@ -10,12 +11,14 @@ fill(form.elements.district, DISTRICTS);
 
 const map = makeMap('map');
 let pin = null;
-const auto = { name: '', address: '' }; // giá trị tự điền, để không ghi đè chữ người dùng gõ
+const auto = { name: '', address: '', district: '' }; // giá trị tự điền, để không ghi đè chữ người dùng gõ
 function autofill(field, value) {
   const input = form.elements[field];
   if (input.value && input.value !== auto[field]) return;
   input.value = auto[field] = value;
 }
+const fillDistrict = () => autofill('district', guessDistrict(form.elements.address.value));
+form.elements.address.addEventListener('input', fillDistrict);
 
 // Gợi ý tên đường từ OpenStreetMap (Nominatim: tối đa 1 yêu cầu/giây, có lưu tạm).
 const streets = new Map();
@@ -33,7 +36,10 @@ function suggestAddress() {
         const a = (await res.json()).address || {};
         streets.set(key, a.road ? [a.house_number, a.road].filter(Boolean).join(' ') : '');
       }
-      if (pin && lookup && !linkAddress) autofill('address', streets.get(key).slice(0, 200));
+      if (pin && lookup && !linkAddress) {
+        autofill('address', streets.get(key).slice(0, 200));
+        fillDistrict();
+      }
     } catch { /* không có gợi ý thì người dùng tự nhập */ }
   }, 1200);
 }
@@ -83,7 +89,10 @@ async function readLink() {
   const found = parseMapsUrl(url);
   linkAddress = found.address || '';
   if (found.name) autofill('name', found.name);
-  if (linkAddress) autofill('address', linkAddress);
+  if (linkAddress) {
+    autofill('address', linkAddress);
+    fillDistrict();
+  }
   if (found.lat === undefined) {
     let hit = null;
     if (linkAddress) {
@@ -144,7 +153,7 @@ form.addEventListener('submit', async (event) => {
     form.reset();
     pin.remove();
     pin = null;
-    auto.name = auto.address = '';
+    auto.name = auto.address = auto.district = '';
     linkStatus.textContent = linkAddress = '';
     request++;
     status.textContent = '✅ Đã gửi! Quán sẽ hiện sau khi admin duyệt.';

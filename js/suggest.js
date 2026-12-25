@@ -1,6 +1,7 @@
 // Ô "Bổ sung thông tin": chỉ hỏi những mục quán còn thiếu, admin duyệt rồi mới hiện.
 import { db, ensureUser, el, uploadPhotos, splitDishes } from './common.js';
-import { findMapsUrl } from './gmaps.js';
+import { findMapsUrl, parseMapsUrl } from './gmaps.js';
+import { guessDistrict } from './district.js';
 import { DISH_TYPES, DISTRICTS } from './config.js';
 
 const label = (text, input) => el('label', {}, text, input);
@@ -27,6 +28,14 @@ export function suggestBox(p) {
   const status = el('p', { role: 'status' });
   const button = el('button', { type: 'submit', textContent: 'Gửi bổ sung' });
   const form = el('form', {}, ...fields, button, status);
+  // Gõ địa chỉ hoặc dán link đầy đủ thì tự chọn quận (không ghi đè quận người dùng chọn).
+  form.addEventListener('input', (event) => {
+    const { name, value } = event.target;
+    const district = form.elements.district;
+    if (!district || (district.value && district.value !== district.dataset.auto) || (name !== 'address' && name !== 'gmaps')) return;
+    const link = name === 'gmaps' && findMapsUrl(value);
+    district.value = district.dataset.auto = guessDistrict(name === 'address' ? value : (link && parseMapsUrl(link).address) || '');
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const value = (name) => form.elements[name]?.value.trim() || '';
