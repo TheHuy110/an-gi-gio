@@ -1,6 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, CENTER } from './config.js';
 import { isShortLink, parseMapsUrl } from './gmaps.js';
+import { HCM, newProvince, provinceAt } from './provinces.js';
 
 export const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -75,7 +76,7 @@ export async function dropUnusedPhotos(paths) {
   if (error) alert(`Chưa xóa được ảnh: ${error.message}`);
 }
 
-export const inHcmc = (lat, lng) => lat >= 10.3 && lat <= 11.2 && lng >= 106.3 && lng <= 107.1;
+export const inVietnam = (lat, lng) => provinceAt(lat, lng) !== '';
 export const splitDishes = (text) => text.split(',').map((s) => s.trim()).filter(Boolean);
 export const photoUrl = (path) => db.storage.from('photos').getPublicUrl(path).data.publicUrl;
 export const photoStrip = (paths, alt) => (paths?.length ? el('div', { className: 'photos' }, ...paths.map((path) =>
@@ -122,6 +123,12 @@ export const getPosition = () => new Promise((resolve, reject) => {
   );
 });
 
+// Quận chỉ có nghĩa trong TP.HCM cũ; tỉnh thành hiện theo tên mới.
+function areaText(p) {
+  const old = p.lat == null ? '' : provinceAt(p.lat, p.lng);
+  return old === HCM || !old ? [p.district, newProvince(old)] : [newProvince(old)];
+}
+
 export function placeCard(p, extra = [], { photos = true } = {}) {
   // Chưa có link thì tạo link tìm trên Google Maps theo tên + địa chỉ.
   const mapsUrl = p.gmaps_url || (p.address
@@ -130,7 +137,7 @@ export function placeCard(p, extra = [], { photos = true } = {}) {
     photos ? photoStrip(p.dish_photos, `Món ở ${p.name}`) : null,
     photos ? photoStrip(p.photos, `Menu ${p.name}`) : null,
     el('h3', { textContent: p.name }),
-    el('p', { className: 'meta', textContent: [p.dish_type, p.district, hoursText(p)].filter(Boolean).join(' · ') }),
+    el('p', { className: 'meta', textContent: [p.dish_type, ...areaText(p), hoursText(p)].filter(Boolean).join(' · ') }),
     p.dishes?.length ? el('p', { textContent: p.dishes.join(', ') }) : null,
     p.address ? el('p', { className: 'meta', textContent: p.address }) : null,
     mapsUrl ? el('p', {}, el('a', { href: mapsUrl, target: '_blank', rel: 'noopener', textContent: 'Mở trong Google Maps' })) : null,

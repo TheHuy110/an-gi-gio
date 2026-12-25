@@ -1,3 +1,4 @@
+import { HCM, PROVINCES } from './provinces.js';
 // Đọc tọa độ, tên quán và địa chỉ từ chính địa chỉ link Google Maps (không tải trang).
 const ALLOWED = /^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.)?google\.com(\.vn)?\/maps|maps\.google\.com(\.vn)?[/?])/;
 const SHORT = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//;
@@ -53,7 +54,10 @@ export function parseMapsUrl(link) {
 // Các câu tìm địa chỉ cho OpenStreetMap, từ cụ thể đến rộng: đủ địa chỉ, số + đường, chỉ tên đường.
 export function addressQueries(address) {
   const parts = address.split(',').map((s) => s.trim().replace(/(^|\s)Đ\.\s*/, '$1Đường ')).filter(Boolean);
-  const city = 'Hồ Chí Minh';
+  // Địa chỉ đã ghi tỉnh thành thì tìm theo đó, không thì mặc định TP.HCM.
+  const names = [...PROVINCES.new, ...PROVINCES.old];
+  const named = parts.slice(1).map((p) => p.replace(/^(thành phố|tp\.?|tỉnh)\s*/i, '').replace(/\s+\d+$/, ''));
+  const city = named.find((p) => names.includes(p)) || HCM;
   const street = parts[0] || '';
   const road = street.replace(/^(số\s+)?\d[\w/-]*\s+/i, '');
   const full = parts.some((p) => p.includes(city)) ? parts : [...parts, city];

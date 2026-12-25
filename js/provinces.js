@@ -1,0 +1,59 @@
+// Tỉnh thành suy ra từ ghim, không lưu trong database.
+import { shapeAt } from './geo.js';
+import { SHAPES } from './province-shapes.js';
+
+// Tỉnh thành mới (34, từ 1/7/2025) → các tỉnh thành cũ (63) hợp thành.
+export const MERGED = {
+  'An Giang': ['An Giang', 'Kiên Giang'],
+  'Bắc Ninh': ['Bắc Ninh', 'Bắc Giang'],
+  'Cà Mau': ['Cà Mau', 'Bạc Liêu'],
+  'Cao Bằng': ['Cao Bằng'],
+  'Cần Thơ': ['Cần Thơ', 'Sóc Trăng', 'Hậu Giang'],
+  'Đà Nẵng': ['Đà Nẵng', 'Quảng Nam'],
+  'Đắk Lắk': ['Đắk Lắk', 'Phú Yên'],
+  'Điện Biên': ['Điện Biên'],
+  'Đồng Nai': ['Đồng Nai', 'Bình Phước'],
+  'Đồng Tháp': ['Đồng Tháp', 'Tiền Giang'],
+  'Gia Lai': ['Gia Lai', 'Bình Định'],
+  'Hà Nội': ['Hà Nội'],
+  'Hà Tĩnh': ['Hà Tĩnh'],
+  'Hải Phòng': ['Hải Phòng', 'Hải Dương'],
+  'Hồ Chí Minh': ['Hồ Chí Minh', 'Bình Dương', 'Bà Rịa - Vũng Tàu'],
+  'Huế': ['Huế'],
+  'Hưng Yên': ['Hưng Yên', 'Thái Bình'],
+  'Khánh Hòa': ['Khánh Hòa', 'Ninh Thuận'],
+  'Lai Châu': ['Lai Châu'],
+  'Lâm Đồng': ['Lâm Đồng', 'Đắk Nông', 'Bình Thuận'],
+  'Lạng Sơn': ['Lạng Sơn'],
+  'Lào Cai': ['Lào Cai', 'Yên Bái'],
+  'Nghệ An': ['Nghệ An'],
+  'Ninh Bình': ['Ninh Bình', 'Hà Nam', 'Nam Định'],
+  'Phú Thọ': ['Phú Thọ', 'Vĩnh Phúc', 'Hòa Bình'],
+  'Quảng Ngãi': ['Quảng Ngãi', 'Kon Tum'],
+  'Quảng Ninh': ['Quảng Ninh'],
+  'Quảng Trị': ['Quảng Trị', 'Quảng Bình'],
+  'Sơn La': ['Sơn La'],
+  'Tây Ninh': ['Tây Ninh', 'Long An'],
+  'Thái Nguyên': ['Thái Nguyên', 'Bắc Kạn'],
+  'Thanh Hóa': ['Thanh Hóa'],
+  'Tuyên Quang': ['Tuyên Quang', 'Hà Giang'],
+  'Vĩnh Long': ['Vĩnh Long', 'Bến Tre', 'Trà Vinh'],
+};
+
+export const HCM = 'Hồ Chí Minh'; // bản cũ của TP.HCM là nơi duy nhất có lọc quận
+const sorted = (names) => [...names].sort((a, b) => a.localeCompare(b, 'vi'));
+export const PROVINCES = { new: sorted(Object.keys(MERGED)), old: sorted(Object.values(MERGED).flat()) };
+
+const toNew = Object.fromEntries(Object.entries(MERGED).flatMap(([name, olds]) => olds.map((o) => [o, name])));
+export const newProvince = (old) => toNew[old] || '';
+
+// Tên tỉnh cũ chứa tọa độ. Ranh giới đã giản lược nên quán sát biển có thể lọt ra ngoài: thử lệch khoảng 2 km.
+export function provinceAt(lat, lng) {
+  for (const d of [0, 0.02]) {
+    for (const [y, x] of [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]]) {
+      const name = shapeAt(SHAPES, lat + y, lng + x);
+      if (name) return name;
+    }
+  }
+  return '';
+}

@@ -1,5 +1,5 @@
 # Ăn Gì Giờ
-Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. HCMC only.
+Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. All of Vietnam; districts only for old HCMC.
 
 # Learned Rules
 - Render user content with `el()`/textContent only, never innerHTML.
@@ -10,3 +10,4 @@ Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. HCMC o
 - `dish_photos` = real food (card thumbnail, type image only as fallback); `photos` = menu/shop. Delete storage files only via `dropUnusedPhotos`.
 - A place needs only name + pin; every other field must tolerate null. District comes from the pin (`districtAt`), else from the address ward (desktop Maps links carry no address); stays editable.
 - Place types live in `TYPES` (js/config.js): emoji, image slug, group Ăn/Uống/Chơi. The group is derived, never stored. Map is the default view; cards stay compact, details and menu photos open on click.
+- Province is derived from the pin (`provinceAt`, 63 old names; `newProvince` maps to 34), never stored. District shows and filters only inside old HCMC.

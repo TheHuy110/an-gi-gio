@@ -22,7 +22,12 @@
       <details class="more">
         <summary>Bộ lọc</summary>
         <div class="filters">
-          <select id="district" aria-label="Quận"></select>
+          <select id="system" aria-label="Hệ tỉnh thành">
+            <option value="new">34 tỉnh thành (mới)</option>
+            <option value="old">63 tỉnh thành (cũ)</option>
+          </select>
+          <select id="province" aria-label="Tỉnh thành"></select>
+          <select id="district" aria-label="Quận" hidden></select>
           <select id="sort" aria-label="Sắp xếp">
             <option value="new">Mới nhất</option>
             <option value="rating">Đánh giá cao</option>

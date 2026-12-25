@@ -1,7 +1,8 @@
 // Ô "Sửa thông tin": người dùng gửi phần thay đổi chờ duyệt, admin lưu thẳng.
-import { db, ensureUser, el, uploadPhotos, splitDishes, photoUrl, makeMap, inHcmc, readMapsLink, dropUnusedPhotos } from './common.js';
+import { db, ensureUser, el, uploadPhotos, splitDishes, photoUrl, makeMap, inVietnam, readMapsLink, dropUnusedPhotos } from './common.js';
 import { findMapsUrl } from './gmaps.js';
 import { districtAt } from './district.js';
+import { HCM, provinceAt } from './provinces.js';
 import { DISH_TYPES, DISTRICTS } from './config.js';
 
 const SETS = [['dish_photos', 'Ảnh món'], ['photos', 'Ảnh menu / quán']];
@@ -45,6 +46,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     el('p', { className: 'meta', textContent: 'Vị trí: kéo ghim hoặc bấm lên bản đồ.' }),
     mapBox, ...photoFields, button, status);
   const say = (msg) => { status.textContent = msg; };
+  form.elements.district.disabled = provinceAt(p.lat, p.lng) !== HCM;
 
   let map = null;
   let pin = null;
@@ -54,7 +56,10 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     moved = true;
     const { lat, lng } = pin.getLatLng();
     const district = districtAt(lat, lng);
-    if (district) form.elements.district.value = district;
+    const inCity = provinceAt(lat, lng) === HCM;
+    form.elements.district.disabled = !inCity;
+    if (!inCity) form.elements.district.value = '';
+    else if (district) form.elements.district.value = district;
   };
   const box = el('details', {}, el('summary', { textContent: 'Sửa thông tin' }), form);
   box.addEventListener('toggle', () => {
@@ -72,7 +77,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     try {
       const found = await readMapsLink(url);
       if (mine !== request) return;
-      if (found.lat === undefined || !inHcmc(found.lat, found.lng)) return say('Không lấy được vị trí từ link, hãy kéo ghim.');
+      if (found.lat === undefined || !inVietnam(found.lat, found.lng)) return say('Không lấy được vị trí từ link, hãy kéo ghim.');
       setPin([found.lat, found.lng]);
       map.setView([found.lat, found.lng], 17);
       say('Đã dời ghim theo link, hãy kiểm tra lại.');
@@ -104,7 +109,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     set('gmaps_url', link || '', p.gmaps_url || '');
     if (moved) {
       const { lat, lng } = pin.getLatLng();
-      if (!inHcmc(lat, lng)) throw new Error('Ghim phải nằm trong TP. Hồ Chí Minh.');
+      if (!inVietnam(lat, lng)) throw new Error('Ghim phải nằm trong Việt Nam.');
       Object.assign(row, { lat, lng });
     }
     return row;

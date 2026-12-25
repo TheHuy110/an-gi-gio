@@ -1,6 +1,7 @@
-import { db, ensureUser, makeMap, getPosition, uploadPhotos, inHcmc, splitDishes } from './common.js';
+import { db, ensureUser, makeMap, getPosition, uploadPhotos, inVietnam, splitDishes } from './common.js';
 import { findMapsUrl, isShortLink, parseMapsUrl, addressQueries } from './gmaps.js';
 import { guessDistrict, districtAt } from './district.js';
+import { HCM, provinceAt } from './provinces.js';
 import { DISH_TYPES, DISTRICTS } from './config.js';
 
 const form = document.getElementById('form');
@@ -20,7 +21,11 @@ function autofill(field, value) {
 // Ưu tiên vị trí ghim; chưa ghim (hoặc ghim ngoài ranh giới) thì đoán theo địa chỉ.
 const fillDistrict = () => {
   const at = pin?.getLatLng();
-  autofill('district', (at && districtAt(at.lat, at.lng)) || guessDistrict(form.elements.address.value));
+  // Ngoài TP.HCM cũ thì không có quận.
+  const outside = !!at && provinceAt(at.lat, at.lng) !== HCM;
+  form.elements.district.disabled = outside;
+  if (outside) form.elements.district.value = auto.district = '';
+  else autofill('district', (at && districtAt(at.lat, at.lng)) || guessDistrict(form.elements.address.value));
 };
 form.elements.address.addEventListener('input', fillDistrict);
 
@@ -64,7 +69,7 @@ async function findAddress(address, current) {
     const params = new URLSearchParams({ format: 'jsonv2', countrycodes: 'vn', limit: '5', 'accept-language': 'vi', q: query });
     const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`);
     if (!res.ok) return null;
-    const hit = (await res.json()).map((r) => [Number(r.lat), Number(r.lon)]).find(([lat, lng]) => inHcmc(lat, lng));
+    const hit = (await res.json()).map((r) => [Number(r.lat), Number(r.lon)]).find(([lat, lng]) => inVietnam(lat, lng));
     if (hit) return hit;
   }
   return null;
@@ -110,7 +115,7 @@ async function readLink() {
     map.setView(hit, 17);
     return say('⚠️ Đã ghim theo địa chỉ (gần đúng). Hãy kéo ghim cho đúng quán.');
   }
-  if (!inHcmc(found.lat, found.lng)) return say('Link này nằm ngoài TP. Hồ Chí Minh.');
+  if (!inVietnam(found.lat, found.lng)) return say('Link này nằm ngoài Việt Nam.');
   setPin([found.lat, found.lng]);
   map.setView([found.lat, found.lng], 17);
   say(found.approx ? '⚠️ Đã ghim gần đúng, hãy kiểm tra và kéo ghim cho đúng quán.' : '✅ Đã ghim từ link. Kiểm tra lại giúp nhé.');
@@ -138,7 +143,7 @@ form.addEventListener('submit', async (event) => {
   if (f.gmaps.value.trim() && !link) return fail('Link Google Maps không hợp lệ. Sửa lại hoặc để trống.');
   if (dishes.length > 15) return fail('Tối đa 15 món.');
   if (!at) return fail('Hãy ghim vị trí quán trên bản đồ.');
-  if (!inHcmc(at.lat, at.lng)) return fail('Hiện chỉ nhận quán ở TP. Hồ Chí Minh.');
+  if (!inVietnam(at.lat, at.lng)) return fail('Hiện chỉ nhận quán ở Việt Nam.');
   if (files.length > 3 || dishFiles.length > 3) return fail('Tối đa 3 ảnh mỗi loại.');
   if (!f.open_time.value !== !f.close_time.value) return fail('Nhập cả giờ mở và giờ đóng, hoặc để trống cả hai.');
 

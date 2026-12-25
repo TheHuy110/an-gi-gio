@@ -1,5 +1,7 @@
 # Ăn Gì Giờ
-Lưu và gợi ý quán ăn ngon ở TP. Hồ Chí Minh.
+Lưu và gợi ý quán ăn ngon ở Việt Nam.
+
+Ranh giới tỉnh thành: [geoBoundaries](https://www.geoboundaries.org) (CC BY).
 
 Ranh giới quận: [geoBoundaries.org](https://www.geoboundaries.org) (CC BY 3.0 IGO).
 

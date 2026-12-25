@@ -1,10 +1,17 @@
 import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, directionsUrl, photoUrl, photoStrip, isAdmin } from './common.js';
 import { editBox } from './edit.js';
+import { HCM, PROVINCES, newProvince, provinceAt } from './provinces.js';
 import { DISH_TYPES, DISTRICTS, GROUPS, typeInfo } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const fill = (select, all, values) => select.append(new Option(all, ''), ...values.map((v) => new Option(v)));
 fill($('district'), 'Tất cả quận', DISTRICTS);
+// Đổi hệ 34/63 thì nạp lại danh sách tỉnh.
+function fillProvinces() {
+  $('province').replaceChildren();
+  fill($('province'), 'Tất cả tỉnh thành', PROVINCES[$('system').value]);
+}
+fillProvinces();
 
 const map = makeMap('map');
 const markers = L.layerGroup().addTo(map);
@@ -26,7 +33,7 @@ const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, '
 async function load() {
   const { data, error } = await db.from('places_with_rating').select('*').eq('status', 'approved');
   if (error) throw error;
-  places = data;
+  places = data.map((p) => ({ ...p, province: provinceAt(p.lat, p.lng) }));
   admin = await isAdmin();
   const { data: auth } = await db.auth.getSession();
   if (auth.session) {
@@ -131,11 +138,16 @@ function fitMap() {
 function render(fit = true) {
   const q = plain($('q').value.trim());
   const type = $('type').value;
+  const system = $('system').value;
+  const province = $('province').value;
+  $('district').hidden = province !== HCM;
+  if ($('district').hidden) $('district').value = '';
   const district = $('district').value;
   shown = places.filter((p) =>
     (!group || typeInfo(p.dish_type)[2] === group) &&
     (!type || p.dish_type === type) &&
-    (!district || p.district === district) &&
+    (!province || (system === 'new' ? newProvince(p.province) : p.province) === province) &&
+    (!district || (p.district === district && p.province === HCM)) &&
     (!$('open').checked || isOpenNow(p)) &&
     (!q || plain(`${p.name} ${(p.dishes || []).join(' ')}`).includes(q)));
 
@@ -187,7 +199,8 @@ $('close').addEventListener('click', () => $('dialog').close());
 $('dialog').addEventListener('click', (e) => { if (e.target === $('dialog')) $('dialog').close(); });
 $('dialog').addEventListener('close', () => { inDialog = null; });
 
-for (const id of ['q', 'type', 'district', 'open']) $(id).addEventListener('input', () => render());
+$('system').addEventListener('input', () => { fillProvinces(); render(); });
+for (const id of ['q', 'type', 'province', 'district', 'open']) $(id).addEventListener('input', () => render());
 $('sort').addEventListener('change', async () => {
   if ($('sort').value === 'near' && !here) {
     try { here = await getPosition(); } catch (e) { alert(e.message); $('sort').value = 'new'; }
