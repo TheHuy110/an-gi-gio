@@ -34,7 +34,6 @@ button, .btn { cursor: pointer; }
 .views button[aria-pressed=true] { border-color: var(--accent); color: var(--yellow); }
 
 .map { height: 320px; border-radius: 14px; border: 1px solid var(--line); isolation: isolate; background: var(--card); }
-.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) sepia(.35) brightness(.85) contrast(.95); }
 .map-view { position: relative; }
 .map-view .map { height: max(360px, calc(100dvh - 330px)); }
 .pin-wrap { background: none; border: 0; }
