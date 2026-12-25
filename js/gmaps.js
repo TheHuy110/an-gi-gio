@@ -39,7 +39,7 @@ export function parseMapsUrl(link) {
   }
 
   const place = url.pathname.match(/\/place\/([^/@]+)/);
-  const name = place ? decode(place[1]) : param && !PAIR.test(param) ? param.split(',')[0] : '';
+  const name = place ? decode(place[1]) : param && !PAIR.test(param) ? param : '';
   // Link chia sẻ từ điện thoại ghép "Tên quán, địa chỉ" vào cùng một đoạn.
   const [title, ...rest] = name.split(',').map((s) => s.trim());
   if (title && !PAIR.test(name) && !title.includes('°')) {
