@@ -87,6 +87,9 @@ export const getPosition = () => new Promise((resolve, reject) => {
 });
 
 export function placeCard(p, extra = []) {
+  // Chưa có link thì tạo link tìm trên Google Maps theo tên + địa chỉ.
+  const mapsUrl = p.gmaps_url || (p.address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.address}`)}` : null);
   return el('article', { className: 'card' },
     p.photos.length ? el('div', { className: 'photos' }, ...p.photos.map((path) =>
       el('a', { href: photoUrl(path), target: '_blank', rel: 'noopener' },
@@ -95,7 +98,7 @@ export function placeCard(p, extra = []) {
     el('p', { className: 'meta', textContent: [p.dish_type, p.district, hoursText(p)].filter(Boolean).join(' · ') }),
     p.dishes?.length ? el('p', { textContent: p.dishes.join(', ') }) : null,
     p.address ? el('p', { className: 'meta', textContent: p.address }) : null,
-    p.gmaps_url ? el('p', {}, el('a', { href: p.gmaps_url, target: '_blank', rel: 'noopener', textContent: 'Mở trong Google Maps' })) : null,
+    mapsUrl ? el('p', {}, el('a', { href: mapsUrl, target: '_blank', rel: 'noopener', textContent: 'Mở trong Google Maps' })) : null,
     ...extra,
   );
 }

@@ -1,5 +1,5 @@
 import { db, ensureUser, makeMap, getPosition, uploadPhotos, inHcmc, splitDishes } from './common.js';
-import { findMapsUrl, isShortLink, parseMapsUrl } from './gmaps.js';
+import { findMapsUrl, isShortLink, parseMapsUrl, addressQueries } from './gmaps.js';
 import { DISH_TYPES, DISTRICTS } from './config.js';
 
 const form = document.getElementById('form');
@@ -33,7 +33,7 @@ function suggestAddress() {
         const a = (await res.json()).address || {};
         streets.set(key, a.road ? [a.house_number, a.road].filter(Boolean).join(' ') : '');
       }
-      if (pin && lookup) autofill('address', streets.get(key).slice(0, 200));
+      if (pin && lookup && !linkAddress) autofill('address', streets.get(key).slice(0, 200));
     } catch { /* không có gợi ý thì người dùng tự nhập */ }
   }, 1200);
 }
@@ -42,6 +42,21 @@ function setPin(latlng) {
   if (pin) pin.setLatLng(latlng);
   else pin = L.marker(latlng, { draggable: true }).addTo(map).on('dragend', suggestAddress);
   suggestAddress();
+}
+
+// Tìm vị trí từ địa chỉ (Nominatim), chờ giữa các lần thử để không quá 1 yêu cầu/giây.
+let linkAddress = '';
+async function findAddress(address, current) {
+  for (const query of addressQueries(address)) {
+    await new Promise((done) => setTimeout(done, 1100));
+    if (current !== request) return null;
+    const params = new URLSearchParams({ format: 'jsonv2', countrycodes: 'vn', limit: '5', 'accept-language': 'vi', q: query });
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`);
+    if (!res.ok) return null;
+    const hit = (await res.json()).map((r) => [Number(r.lat), Number(r.lon)]).find(([lat, lng]) => inHcmc(lat, lng));
+    if (hit) return hit;
+  }
+  return null;
 }
 
 const linkStatus = document.getElementById('link-status');
@@ -66,8 +81,21 @@ async function readLink() {
   }
   if (current !== request) return; // người dùng đã dán link khác
   const found = parseMapsUrl(url);
+  linkAddress = found.address || '';
   if (found.name) autofill('name', found.name);
-  if (found.lat === undefined) return say('Link không có tọa độ. Hãy ghim vị trí trên bản đồ.');
+  if (linkAddress) autofill('address', linkAddress);
+  if (found.lat === undefined) {
+    let hit = null;
+    if (linkAddress) {
+      say('Đang tìm địa chỉ trên bản đồ…');
+      try { hit = await findAddress(linkAddress, current); } catch { /* người dùng tự ghim */ }
+      if (current !== request) return;
+    }
+    if (!hit) return say('Không tìm được vị trí. Hãy ghim trên bản đồ.');
+    setPin(hit);
+    map.setView(hit, 17);
+    return say('⚠️ Đã ghim theo địa chỉ (gần đúng). Hãy kéo ghim cho đúng quán.');
+  }
   if (!inHcmc(found.lat, found.lng)) return say('Link này nằm ngoài TP. Hồ Chí Minh.');
   setPin([found.lat, found.lng]);
   map.setView([found.lat, found.lng], 17);
@@ -117,7 +145,7 @@ form.addEventListener('submit', async (event) => {
     pin.remove();
     pin = null;
     auto.name = auto.address = '';
-    linkStatus.textContent = '';
+    linkStatus.textContent = linkAddress = '';
     request++;
     status.textContent = '✅ Đã gửi! Quán sẽ hiện sau khi admin duyệt.';
   } catch (e) {

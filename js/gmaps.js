@@ -1,4 +1,4 @@
-// Đọc tọa độ và tên quán từ chính địa chỉ link Google Maps (không tải trang).
+// Đọc tọa độ, tên quán và địa chỉ từ chính địa chỉ link Google Maps (không tải trang).
 const ALLOWED = /^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.)?google\.com(\.vn)?\/maps|maps\.google\.com(\.vn)?[/?])/;
 const SHORT = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//;
 const PAIR = /^\s*(-?\d{1,2}\.\d+)\s*,[\s+]*(-?\d{1,3}\.\d+)\s*$/;
@@ -40,6 +40,22 @@ export function parseMapsUrl(link) {
 
   const place = url.pathname.match(/\/place\/([^/@]+)/);
   const name = place ? decode(place[1]) : param && !PAIR.test(param) ? param.split(',')[0] : '';
-  if (name.trim() && !PAIR.test(name) && !name.includes('°')) result.name = name.trim().slice(0, 120);
+  // Link chia sẻ từ điện thoại ghép "Tên quán, địa chỉ" vào cùng một đoạn.
+  const [title, ...rest] = name.split(',').map((s) => s.trim());
+  if (title && !PAIR.test(name) && !title.includes('°')) {
+    result.name = title.slice(0, 120);
+    const address = rest.filter(Boolean).join(', ');
+    if (address) result.address = address.slice(0, 200);
+  }
   return result;
+}
+
+// Các câu tìm địa chỉ cho OpenStreetMap, từ cụ thể đến rộng: đủ địa chỉ, số + đường, chỉ tên đường.
+export function addressQueries(address) {
+  const parts = address.split(',').map((s) => s.trim().replace(/(^|\s)Đ\.\s*/, '$1Đường ')).filter(Boolean);
+  const city = 'Hồ Chí Minh';
+  const street = parts[0] || '';
+  const road = street.replace(/^(số\s+)?\d[\w/-]*\s+/i, '');
+  const full = parts.some((p) => p.includes(city)) ? parts : [...parts, city];
+  return street ? [...new Set([full.join(', '), `${street}, ${city}`, `${road}, ${city}`])] : [];
 }
