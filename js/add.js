@@ -1,6 +1,6 @@
 import { db, ensureUser, makeMap, getPosition, uploadPhotos, inHcmc, splitDishes } from './common.js';
 import { findMapsUrl, isShortLink, parseMapsUrl, addressQueries } from './gmaps.js';
-import { guessDistrict } from './district.js';
+import { guessDistrict, districtAt } from './district.js';
 import { DISH_TYPES, DISTRICTS } from './config.js';
 
 const form = document.getElementById('form');
@@ -17,13 +17,18 @@ function autofill(field, value) {
   if (input.value && input.value !== auto[field]) return;
   input.value = auto[field] = value;
 }
-const fillDistrict = () => autofill('district', guessDistrict(form.elements.address.value));
+// Ưu tiên vị trí ghim; chưa ghim (hoặc ghim ngoài ranh giới) thì đoán theo địa chỉ.
+const fillDistrict = () => {
+  const at = pin?.getLatLng();
+  autofill('district', (at && districtAt(at.lat, at.lng)) || guessDistrict(form.elements.address.value));
+};
 form.elements.address.addEventListener('input', fillDistrict);
 
 // Gợi ý tên đường từ OpenStreetMap (Nominatim: tối đa 1 yêu cầu/giây, có lưu tạm).
 const streets = new Map();
 let lookup = 0;
 function suggestAddress() {
+  fillDistrict();
   clearTimeout(lookup);
   lookup = setTimeout(async () => {
     if (!pin) return;

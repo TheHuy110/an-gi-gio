@@ -1,6 +1,8 @@
 # Ăn Gì Giờ
 Lưu và gợi ý quán ăn ngon ở TP. Hồ Chí Minh.
 
+Ranh giới quận: [geoBoundaries.org](https://www.geoboundaries.org) (CC BY 3.0 IGO).
+
 ## Cài đặt (một lần)
 1. Supabase > SQL Editor: chạy `supabase/schema.sql`.
 2. Authentication > Sign In / Providers: bật **Allow anonymous sign-ins**.
