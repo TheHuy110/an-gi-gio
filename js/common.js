@@ -1,5 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, CENTER } from './config.js';
+import { isShortLink, parseMapsUrl } from './gmaps.js';
 
 export const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -10,6 +11,23 @@ export async function ensureUser() {
   const res = await db.auth.signInAnonymously();
   if (res.error) throw res.error;
   return res.data.user;
+}
+
+export async function isAdmin() {
+  const { data } = await db.auth.getSession();
+  const user = data.session?.user;
+  if (!user || user.is_anonymous) return false;
+  return (await db.rpc('is_admin')).data === true;
+}
+
+// Đọc link Google Maps (link rút gọn thì mở rộng trước).
+export async function readMapsLink(url) {
+  if (isShortLink(url)) {
+    const { data, error } = await db.functions.invoke('expand-link', { body: { url } });
+    if (error) throw error;
+    url = data.url;
+  }
+  return parseMapsUrl(url);
 }
 
 // Tạo phần tử bằng textContent để nội dung người dùng gửi không chạy được mã.
@@ -42,9 +60,27 @@ export async function uploadPhotos(userId, files) {
   return paths;
 }
 
+// Chỉ xóa ảnh không còn quán hay đề nghị nào dùng (chỉ admin gọi).
+export async function dropUnusedPhotos(paths) {
+  if (!paths.length) return;
+  const used = new Set();
+  for (const table of ['places', 'suggestions']) {
+    const { data, error } = await db.from(table).select('photos, dish_photos');
+    if (error) return alert(`Chưa dọn được ảnh: ${error.message}`);
+    for (const row of data) [...row.photos, ...row.dish_photos].forEach((path) => used.add(path));
+  }
+  const unused = paths.filter((path) => !used.has(path));
+  if (!unused.length) return;
+  const { error } = await db.storage.from('photos').remove(unused);
+  if (error) alert(`Chưa xóa được ảnh: ${error.message}`);
+}
+
 export const inHcmc = (lat, lng) => lat >= 10.3 && lat <= 11.2 && lng >= 106.3 && lng <= 107.1;
 export const splitDishes = (text) => text.split(',').map((s) => s.trim()).filter(Boolean);
 export const photoUrl = (path) => db.storage.from('photos').getPublicUrl(path).data.publicUrl;
+export const photoStrip = (paths, alt) => (paths?.length ? el('div', { className: 'photos' }, ...paths.map((path) =>
+  el('a', { href: photoUrl(path), target: '_blank', rel: 'noopener' },
+    el('img', { src: photoUrl(path), alt, loading: 'lazy' })))) : null);
 export const directionsUrl = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
 export function hoursText(p) {
   if (!p.open_time || !p.close_time) return 'Chưa rõ giờ';
@@ -91,9 +127,8 @@ export function placeCard(p, extra = [], { photos = true } = {}) {
   const mapsUrl = p.gmaps_url || (p.address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.address}`)}` : null);
   return el('article', { className: 'card' },
-    photos && p.photos.length ? el('div', { className: 'photos' }, ...p.photos.map((path) =>
-      el('a', { href: photoUrl(path), target: '_blank', rel: 'noopener' },
-        el('img', { src: photoUrl(path), alt: `Ảnh ${p.name}`, loading: 'lazy' })))) : null,
+    photos ? photoStrip(p.dish_photos, `Món ở ${p.name}`) : null,
+    photos ? photoStrip(p.photos, `Menu ${p.name}`) : null,
     el('h3', { textContent: p.name }),
     el('p', { className: 'meta', textContent: [p.dish_type, p.district, hoursText(p)].filter(Boolean).join(' · ') }),
     p.dishes?.length ? el('p', { textContent: p.dishes.join(', ') }) : null,

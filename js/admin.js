@@ -1,4 +1,5 @@
-import { db, el, placeCard, directionsUrl, photoUrl, hoursText } from './common.js';
+import { db, el, placeCard, directionsUrl, hoursText, photoStrip, distanceKm, isAdmin, dropUnusedPhotos } from './common.js';
+import { editBox } from './edit.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -10,14 +11,11 @@ async function act(request) {
 
 async function remove(p) {
   if (!confirm(`Xóa "${p.name}"?`)) return;
-  const pending = await db.from('suggestions').select('photos').eq('place_id', p.id);
-  const photos = [...p.photos, ...(pending.data || []).flatMap((s) => s.photos)];
+  const pending = await db.from('suggestions').select('photos, dish_photos').eq('place_id', p.id);
+  const photos = [p, ...(pending.data || [])].flatMap((x) => [...x.photos, ...x.dish_photos]);
   const { error } = await db.from('places').delete().eq('id', p.id);
-  if (!error && photos.length) {
-    const res = await db.storage.from('photos').remove(photos);
-    if (res.error) alert(`Đã xóa quán nhưng chưa xóa được ảnh: ${res.error.message}`);
-  }
   if (error) alert(error.message);
+  else await dropUnusedPhotos(photos);
   await show();
 }
 
@@ -26,42 +24,46 @@ const card = (p) => placeCard(p, [
   el('div', { className: 'row' },
     p.status === 'pending' ? el('button', { type: 'button', textContent: 'Duyệt', onclick: () => act(db.from('places').update({ status: 'approved' }).eq('id', p.id)) }) : null,
     el('button', { type: 'button', className: 'danger', textContent: 'Xóa', onclick: () => remove(p) })),
+  editBox(p, { admin: true, onSaved: show }),
 ]);
 
-const LABELS = { dishes: 'Món', dish_type: 'Loại', district: 'Quận', address: 'Địa chỉ', gmaps_url: 'Google Maps' };
+const LABELS = { name: 'Tên', dishes: 'Món', dish_type: 'Loại', district: 'Quận', address: 'Địa chỉ' };
 
-// Duyệt chỉ điền ô còn trống; ảnh thừa được xóa khỏi kho.
-async function decide(s, place, approve) {
+// Ảnh bị gỡ hoặc bị từ chối sẽ được xóa khỏi kho nếu không còn nơi nào dùng.
+async function decide(s, approve) {
   const { error } = approve
     ? await db.rpc('approve_suggestion', { suggestion_id: s.id })
     : await db.from('suggestions').delete().eq('id', s.id);
   if (error) alert(error.message);
-  else if (s.photos.length && (!approve || place.photos.length)) await db.storage.from('photos').remove(s.photos);
+  else await dropUnusedPhotos(approve ? s.remove_photos : [...s.photos, ...s.dish_photos]);
   await show();
 }
 
 function suggestionCard(s, place) {
-  const line = (label, value, taken) => el('p', { textContent: `${label}: ${value}${taken ? ' (đã có, sẽ bỏ qua)' : ''}` });
+  const line = (label, before, after) => el('p', { textContent: `${label}: ${before || '(trống)'} → ${after}` });
+  const link = (href, textContent) => el('a', { href, target: '_blank', rel: 'noopener', textContent });
+  const photos = (title, paths) => (paths?.length ? el('div', {}, el('p', { textContent: title }), photoStrip(paths, title)) : null);
+  const text = (v) => (Array.isArray(v) ? v.join(', ') : v);
   return el('article', { className: 'card' },
     el('h3', { textContent: place.name }),
-    ...Object.entries(LABELS).filter(([key]) => s[key]).map(([key, label]) =>
-      key === 'gmaps_url'
-        ? el('p', {}, el('a', { href: s[key], target: '_blank', rel: 'noopener', textContent: `${label}${place[key] ? ' (đã có, sẽ bỏ qua)' : ''}` }))
-        : line(label, key === 'dishes' ? s[key].join(', ') : s[key], place[key])),
-    s.open_time ? line('Giờ', hoursText(s), place.open_time) : null,
-    s.photos.length ? el('div', { className: 'photos' }, ...s.photos.map((path) =>
-      el('a', { href: photoUrl(path), target: '_blank', rel: 'noopener' }, el('img', { src: photoUrl(path), alt: 'Ảnh bổ sung' })))) : null,
+    ...Object.entries(LABELS).filter(([key]) => s[key]).map(([key, label]) => line(label, text(place[key]), text(s[key]))),
+    s.open_time ? line('Giờ', place.open_time && hoursText(place), hoursText(s)) : null,
+    s.gmaps_url ? el('p', {}, link(s.gmaps_url, 'Link Google Maps mới')) : null,
+    s.lat != null ? el('p', {}, `Dời ghim ${Math.round(distanceKm([place.lat, place.lng], [s.lat, s.lng]) * 1000)} m: `,
+      link(directionsUrl(place), 'vị trí cũ'), ' → ', link(directionsUrl(s), 'vị trí mới')) : null,
+    photos('Thêm ảnh món:', s.dish_photos),
+    photos('Thêm ảnh menu:', s.photos),
+    photos('Gỡ ảnh:', s.remove_photos),
     el('div', { className: 'row' },
-      el('button', { type: 'button', textContent: 'Duyệt', onclick: () => decide(s, place, true) }),
-      el('button', { type: 'button', className: 'danger', textContent: 'Bỏ', onclick: () => decide(s, place, false) })),
+      el('button', { type: 'button', textContent: 'Duyệt', onclick: () => decide(s, true) }),
+      el('button', { type: 'button', className: 'danger', textContent: 'Bỏ', onclick: () => decide(s, false) })),
   );
 }
 
 async function show() {
   const { data: auth } = await db.auth.getSession();
   const user = auth.session?.user;
-  let admin = false;
-  if (user && !user.is_anonymous) admin = (await db.rpc('is_admin')).data === true;
+  const admin = await isAdmin();
   $('login').hidden = admin;
   $('panel').hidden = !admin;
   if (!admin) {

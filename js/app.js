@@ -1,5 +1,5 @@
-import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, directionsUrl, photoUrl } from './common.js';
-import { suggestBox } from './suggest.js';
+import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, directionsUrl, photoUrl, photoStrip, isAdmin } from './common.js';
+import { editBox } from './edit.js';
 import { DISH_TYPES, DISTRICTS, GROUPS, typeInfo } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +18,7 @@ let group = '';
 let selected = null; // id quán đang mở trên bản đồ
 let inDialog = null; // { id, menu } đang mở trong hộp thoại
 let needFit = false;
+let admin = false;
 
 // Bỏ dấu để gõ "pho" vẫn tìm ra "Phở".
 const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
@@ -26,6 +27,7 @@ async function load() {
   const { data, error } = await db.from('places_with_rating').select('*').eq('status', 'approved');
   if (error) throw error;
   places = data;
+  admin = await isAdmin();
   const { data: auth } = await db.auth.getSession();
   if (auth.session) {
     const res = await db.from('ratings').select('place_id, stars').eq('user_id', auth.session.user.id);
@@ -46,11 +48,12 @@ async function rate(place, stars) {
   }
 }
 
-// Ảnh đại diện theo loại; chưa có file ảnh thì chỉ hiện emoji.
+// Ảnh đại diện: ảnh món thật; chưa có mới dùng ảnh theo loại; thiếu cả file thì chỉ hiện emoji.
 function thumb(p) {
   const [emoji, slug, g] = typeInfo(p.dish_type);
+  const src = p.dish_photos?.length ? photoUrl(p.dish_photos[0]) : `img/types/${slug}.webp`;
   return el('div', { className: `thumb ${g || ''}` }, el('span', { textContent: emoji }),
-    el('img', { src: `img/types/${slug}.webp`, alt: '', loading: 'lazy', onerror: (e) => e.target.remove() }));
+    el('img', { src, alt: '', loading: 'lazy', onerror: (e) => e.target.remove() }));
 }
 
 const directions = (p) => el('a', { className: 'btn', href: directionsUrl(p), target: '_blank', rel: 'noopener', textContent: 'Chỉ đường' });
@@ -79,21 +82,30 @@ function openDialog(p, menu = false) {
       p.dishes?.length ? el('p', { textContent: p.dishes.join(', ') }) : null,
       ...p.photos.map((path) => el('a', { href: photoUrl(path), target: '_blank', rel: 'noopener' },
         el('img', { className: 'menu-photo', src: photoUrl(path), alt: `Ảnh ${p.name}` }))),
-      p.photos.length ? null : el('p', { className: 'meta', textContent: 'Chưa có ảnh menu. Bạn có thể bổ sung trong "Chi tiết".' }));
+      p.photos.length ? null : el('p', { className: 'meta', textContent: 'Chưa có ảnh menu. Bạn có thể thêm trong "Chi tiết".' }));
   } else {
     const my = mine.get(p.id) || 0;
     const stars = el('div', { className: 'stars' }, ...[1, 2, 3, 4, 5].map((n) => el('button', {
       type: 'button', textContent: n <= my ? '★' : '☆', ariaLabel: `${n} sao`, onclick: () => rate(p, n),
     })));
     content = placeCard(p, [
+      photoStrip(p.dish_photos, `Món ở ${p.name}`),
       el('p', {}, el('strong', { textContent: score(p) })),
       el('div', { className: 'row' }, el('span', { textContent: 'Bạn chấm:' }), stars),
       directions(p),
-      suggestBox(p),
+      editBox(p, { admin, onSaved: saved }),
     ], { photos: false });
   }
   $('dialog-body').replaceChildren(content);
   if (!$('dialog').open) $('dialog').showModal();
+}
+
+// Admin sửa trực tiếp xong thì tải lại và mở lại hộp thoại.
+async function saved(id) {
+  await load();
+  render(false);
+  const p = places.find((x) => x.id === id);
+  if (p && inDialog) openDialog(p);
 }
 
 function select(p) {

@@ -131,6 +131,7 @@ form.addEventListener('submit', async (event) => {
   const dishes = splitDishes(f.dishes.value);
   const link = findMapsUrl(f.gmaps.value);
   const files = [...f.photos.files];
+  const dishFiles = [...f.dish_photos.files];
   const at = pin?.getLatLng();
   const fail = (msg) => { status.textContent = msg; };
   if (!f.name.value.trim()) return fail('Hãy nhập tên quán.');
@@ -138,7 +139,7 @@ form.addEventListener('submit', async (event) => {
   if (dishes.length > 15) return fail('Tối đa 15 món.');
   if (!at) return fail('Hãy ghim vị trí quán trên bản đồ.');
   if (!inHcmc(at.lat, at.lng)) return fail('Hiện chỉ nhận quán ở TP. Hồ Chí Minh.');
-  if (files.length > 3) return fail('Tối đa 3 ảnh.');
+  if (files.length > 3 || dishFiles.length > 3) return fail('Tối đa 3 ảnh mỗi loại.');
   if (!f.open_time.value !== !f.close_time.value) return fail('Nhập cả giờ mở và giờ đóng, hoặc để trống cả hai.');
 
   const button = form.querySelector('[type=submit]');
@@ -147,12 +148,13 @@ form.addEventListener('submit', async (event) => {
   try {
     const user = await ensureUser();
     const photos = await uploadPhotos(user.id, files);
+    const dishPhotos = await uploadPhotos(user.id, dishFiles);
     const { error } = await db.from('places').insert({
       name: f.name.value.trim(), dishes: dishes.length ? dishes : null,
       dish_type: f.dish_type.value || null, district: f.district.value || null,
       ...(link && { gmaps_url: link }),
       address: f.address.value.trim() || null, lat: at.lat, lng: at.lng,
-      open_time: f.open_time.value || null, close_time: f.close_time.value || null, photos,
+      open_time: f.open_time.value || null, close_time: f.close_time.value || null, photos, ...(dishPhotos.length && { dish_photos: dishPhotos }),
     });
     if (error) throw error;
     form.reset();
