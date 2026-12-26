@@ -1,4 +1,4 @@
-import { db, ensureUser, makeMap, getPosition, uploadPhotos, inVietnam, splitDishes, findAddress } from './common.js';
+import { db, ensureUser, makeMap, getPosition, uploadPhotos, inVietnam, splitDishes, findAddress, addressAt } from './common.js';
 import { findMapsUrl, isShortLink, parseMapsUrl, parseCoords } from './gmaps.js';
 import { guessDistrict, districtAt } from './district.js';
 import { HCM, provinceAt } from './provinces.js';
@@ -98,7 +98,15 @@ async function readLink() {
   if (!inVietnam(found.lat, found.lng)) return say('Link này nằm ngoài Việt Nam.');
   setPin([found.lat, found.lng], found.approx ? 'search' : 'link');
   map.setView([found.lat, found.lng], 17);
-  say(found.approx ? '⚠️ Đã ghim gần đúng, hãy kiểm tra và kéo ghim cho đúng quán.' : '✅ Đã ghim từ link. Kiểm tra lại giúp nhé.');
+  const done = found.approx ? '⚠️ Đã ghim gần đúng, hãy kiểm tra và kéo ghim cho đúng quán.' : '✅ Đã ghim từ link. Kiểm tra lại giúp nhé.';
+  say(done);
+  if (linkAddress) return;
+  // Link trên máy tính không kèm địa chỉ: lấy tạm từ OpenStreetMap.
+  const address = await addressAt(found.lat, found.lng, () => current !== request);
+  if (!address || current !== request) return;
+  autofill('address', address);
+  fillDistrict();
+  say(`${done} Địa chỉ lấy từ OpenStreetMap, có thể chưa đúng.`);
 }
 form.elements.gmaps.addEventListener('input', readLink);
 map.on('click', (e) => setPin(e.latlng));
@@ -160,6 +168,7 @@ form.addEventListener('submit', async (event) => {
     form.reset();
     pin.remove();
     pin = null;
+    request++;
     auto.name = auto.address = auto.district = '';
     linkStatus.textContent = linkAddress = '';
     request++;

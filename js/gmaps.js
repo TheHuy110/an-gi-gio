@@ -57,6 +57,16 @@ export function parseMapsUrl(link) {
   return result;
 }
 
+// Ghép địa chỉ từ kết quả tra ngược của OpenStreetMap: bỏ tên địa điểm, mã bưu điện và "Việt Nam".
+export function formatOsmAddress(data) {
+  const parts = (data?.display_name || '').split(',').map((s) => s.trim())
+    .filter((s) => s && !/^(\d{5,6}|việt nam|vietnam)$/i.test(s));
+  if (data?.name && data.name !== data.address?.road && parts[0] === data.name) parts.shift();
+  const house = data?.address?.house_number;
+  if (house && parts[0] === house && parts.length > 1) parts.splice(0, 2, `${house} ${parts[1]}`);
+  return parts.join(', ').slice(0, 200);
+}
+
 // Các câu tìm địa chỉ cho OpenStreetMap, từ cụ thể đến rộng. Câu nào cũng giữ tên thị xã/quận.
 // area = chỉ tìm được khu vực (không có đường), ghim đó chỉ để đưa bản đồ tới gần.
 export function addressQueries(address) {

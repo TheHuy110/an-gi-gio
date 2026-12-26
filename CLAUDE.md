@@ -12,4 +12,4 @@ Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. All of
 - Place types live in `TYPES` (js/config.js): emoji, image slug, group Ăn/Uống/Chơi. The group is derived, never stored. Map is the default view; cards stay compact, details and menu photos open on click.
 - Province is derived from the pin (`provinceAt`, 63 old names; `newProvince` maps to 34), never stored. District shows and filters only inside old HCMC.
 - Unknown hours count as open but show `hoursWarning`; `provinceBounds` skips far islands so the map doesn't zoom out to sea.
-- Address searches keep the town and drop the postcode (`addressQueries`); no reverse geocoding (OSM addresses are wrong), address comes from the link or is pasted by hand. Area-only pins must be dragged before submit.
+- Address searches keep the town and drop the postcode (`addressQueries`); address comes from the link; if it has none (desktop links), fill an editable guess from OSM reverse geocoding (`addressAt`), never over typed text. Area-only pins must be dragged before submit.

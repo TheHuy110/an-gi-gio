@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, CENTER } from './config.js';
-import { isShortLink, parseMapsUrl, addressQueries } from './gmaps.js';
+import { isShortLink, parseMapsUrl, addressQueries, formatOsmAddress } from './gmaps.js';
 import { HCM, newProvince, provinceAt } from './provinces.js';
 
 export const db = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -43,6 +43,17 @@ export async function findAddress(address, isStale) {
     if (at) return { at, area };
   }
   return null;
+}
+
+// Lấy địa chỉ gần đúng từ tọa độ (Nominatim), dùng khi link không kèm địa chỉ.
+export async function addressAt(lat, lng, isStale) {
+  await new Promise((done) => setTimeout(done, 1100));
+  if (isStale()) return '';
+  const params = new URLSearchParams({ format: 'jsonv2', zoom: '18', 'accept-language': 'vi', lat, lon: lng });
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`);
+    return res.ok ? formatOsmAddress(await res.json()) : '';
+  } catch { return ''; }
 }
 
 // Tạo phần tử bằng textContent để nội dung người dùng gửi không chạy được mã.

@@ -1,5 +1,5 @@
 // Ô "Sửa thông tin": người dùng gửi phần thay đổi chờ duyệt, admin lưu thẳng.
-import { db, ensureUser, el, uploadPhotos, splitDishes, photoUrl, makeMap, inVietnam, readMapsLink, dropUnusedPhotos, findAddress } from './common.js';
+import { db, ensureUser, el, uploadPhotos, splitDishes, photoUrl, makeMap, inVietnam, readMapsLink, dropUnusedPhotos, findAddress, addressAt } from './common.js';
 import { findMapsUrl, parseCoords } from './gmaps.js';
 import { districtAt } from './district.js';
 import { HCM, provinceAt } from './provinces.js';
@@ -100,6 +100,9 @@ export function editBox(p, { admin = false, onSaved } = {}) {
       setPin(at);
       map.setView(at, 17);
       say('Đã dời ghim theo link, hãy kiểm tra lại.');
+      if (form.elements.address.value) return;
+      const address = await addressAt(...at, () => mine !== request);
+      if (address && mine === request && !form.elements.address.value) form.elements.address.value = address;
     } catch {
       if (mine === request) say('Chưa đọc được link, hãy kéo ghim.');
     }
