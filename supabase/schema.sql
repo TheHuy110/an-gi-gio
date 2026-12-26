@@ -11,8 +11,8 @@ create table if not exists public.places (
   dish_type text not null check (char_length(dish_type) <= 40),
   district text not null check (char_length(district) <= 40),
   address text check (char_length(address) <= 200),
-  lat double precision not null check (lat between 10.3 and 11.2),
-  lng double precision not null check (lng between 106.3 and 107.1),
+  lat double precision not null check (lat between 8 and 23.5),
+  lng double precision not null check (lng between 102 and 117.5),
   open_time time,
   close_time time,
   photos text[] not null default '{}' check (cardinality(photos) <= 3 and array_to_string(photos, ',') ~ '^[0-9a-z,./-]*$'),
@@ -72,8 +72,8 @@ create table if not exists public.suggestions (
 );
 
 alter table public.suggestions add column if not exists name text check (char_length(name) between 1 and 120);
-alter table public.suggestions add column if not exists lat double precision check (lat between 10.3 and 11.2);
-alter table public.suggestions add column if not exists lng double precision check (lng between 106.3 and 107.1);
+alter table public.suggestions add column if not exists lat double precision check (lat between 8 and 23.5);
+alter table public.suggestions add column if not exists lng double precision check (lng between 102 and 117.5);
 alter table public.suggestions add column if not exists dish_photos text[] not null default '{}'
   check (cardinality(dish_photos) <= 3 and array_to_string(dish_photos, ',') ~ '^[0-9a-z,./-]*$');
 -- Ảnh đề nghị gỡ (ảnh menu hoặc ảnh món).
@@ -86,6 +86,16 @@ alter table public.suggestions add constraint suggestions_not_empty check (
   or cardinality(photos) + cardinality(dish_photos) + cardinality(remove_photos) > 0);
 alter table public.suggestions drop constraint if exists suggestions_pin;
 alter table public.suggestions add constraint suggestions_pin check ((lat is null) = (lng is null));
+
+-- Nới giới hạn tọa độ từ TP.HCM ra cả Việt Nam (cho bảng đã tạo trước đó).
+alter table public.places drop constraint if exists places_lat_check;
+alter table public.places add constraint places_lat_check check (lat between 8 and 23.5);
+alter table public.places drop constraint if exists places_lng_check;
+alter table public.places add constraint places_lng_check check (lng between 102 and 117.5);
+alter table public.suggestions drop constraint if exists suggestions_lat_check;
+alter table public.suggestions add constraint suggestions_lat_check check (lat between 8 and 23.5);
+alter table public.suggestions drop constraint if exists suggestions_lng_check;
+alter table public.suggestions add constraint suggestions_lng_check check (lng between 102 and 117.5);
 
 -- Xóa view trước vì thêm cột vào places làm đổi thứ tự cột.
 drop view if exists public.places_with_rating;
