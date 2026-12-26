@@ -185,7 +185,8 @@ function render(fit = true) {
 // Chọn nhóm lớn thì ô "Loại" chỉ còn các loại trong nhóm đó.
 function setGroup(value) {
   group = value;
-  const types = DISH_TYPES.filter((t) => !group || typeInfo(t)[2] === group);
+  const all = new Set([...DISH_TYPES, ...places.map((p) => p.dish_type).filter(Boolean)]);
+  const types = [...all].filter((t) => !group || typeInfo(t)[2] === group);
   $('type').replaceChildren();
   fill($('type'), 'Tất cả loại', types);
   $('type').hidden = types.length < 2;
@@ -282,5 +283,16 @@ $('surprise').addEventListener('click', () => {
   c.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
-start();
-load().then(() => render()).catch((e) => { $('status').textContent = `Không tải được dữ liệu: ${e.message}`; });
+// Đến từ cảnh báo quán trùng (?place=id): mở thẳng quán đó ở phần sửa thông tin.
+const target = new URLSearchParams(location.search).get('place');
+function openTarget() {
+  const p = places.find((x) => x.id === target);
+  if (!p) return;
+  history.replaceState(null, '', location.pathname);
+  openDialog(p);
+  const box = $('dialog-body').querySelector('details');
+  box.open = true;
+  box.scrollIntoView();
+}
+if (!target) start();
+load().then(() => { setGroup(group); render(); openTarget(); }).catch((e) => { $('status').textContent = `Không tải được dữ liệu: ${e.message}`; });

@@ -2,12 +2,13 @@ import { db, ensureUser, makeMap, getPosition, uploadPhotos, inVietnam, splitDis
 import { findMapsUrl, isShortLink, parseMapsUrl, parseCoords } from './gmaps.js';
 import { guessDistrict, districtAt } from './district.js';
 import { HCM, provinceAt } from './provinces.js';
-import { DISH_TYPES, DISTRICTS } from './config.js';
+import { DISTRICTS } from './config.js';
+import { typeField } from './types.js';
 
 const form = document.getElementById('form');
 const status = document.getElementById('status');
 const fill = (select, values) => select.append(new Option('— Chọn —', ''), ...values.map((v) => new Option(v)));
-fill(form.elements.dish_type, DISH_TYPES);
+const dishType = typeField(form.elements.dish_type);
 fill(form.elements.district, DISTRICTS);
 
 const map = makeMap('map');
@@ -68,9 +69,10 @@ async function checkDuplicates() {
     ...matches.map((m) => el('p', {},
       el('strong', { textContent: m.name }),
       ` · cách ${m.meters} m${m.status === 'pending' ? ' · đang chờ duyệt' : ''}${m.address ? ` · ${m.address}` : ''} · `,
-      el('a', { href: directionsUrl(m), target: '_blank', rel: 'noopener', textContent: 'Xem vị trí' }))),
+      el('a', { href: directionsUrl(m), target: '_blank', rel: 'noopener', textContent: 'Xem vị trí' }), el('br'),
+      // Quán chờ duyệt (chỉ admin thấy) thì sửa ở trang quản trị.
+      el('a', { className: 'btn', href: m.status === 'pending' ? 'admin.html' : `./?place=${m.id}`, textContent: 'Đúng quán này, bổ sung thông tin' }))),
     el('div', { className: 'row' },
-      el('button', { type: 'button', textContent: 'Đúng rồi, hủy', onclick: () => { resetForm(); status.textContent = 'Đã hủy. Quán này đã có, bạn có thể bổ sung thông tin ở trang danh sách.'; } }),
       el('button', { type: 'button', textContent: 'Không phải, tiếp tục', onclick: () => { matches.forEach((m) => dismissed.add(m.id)); box.hidden = true; } })),
   );
   return true;
@@ -223,7 +225,7 @@ form.addEventListener('submit', async (event) => {
     const dishPhotos = await uploadPhotos(user.id, dishFiles);
     const row = {
       name: f.name.value.trim(), dishes: dishes.length ? dishes : null,
-      dish_type: f.dish_type.value || null, district: f.district.value || null,
+      dish_type: dishType() || null, district: f.district.value || null,
       ...(link && { gmaps_url: link }),
       address: f.address.value.trim() || null, lat: at.lat, lng: at.lng,
       open_time: f.open_time.value || null, close_time: f.close_time.value || null, photos, ...(dishPhotos.length && { dish_photos: dishPhotos }),

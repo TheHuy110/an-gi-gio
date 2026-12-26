@@ -24,7 +24,8 @@ export const TYPES = {
 export const DISH_TYPES = Object.keys(TYPES);
 export const GROUPS = { an: '🍜 Ăn', uong: '🥤 Uống', choi: '🎡 Chơi' };
 // Quán chưa rõ loại: không thuộc nhóm nào, chỉ hiện ở "Tất cả".
-export const typeInfo = (type) => TYPES[type] || ['📍', 'khac', null];
+// Loại do người dùng đề xuất chưa được xếp nhóm.
+export const typeInfo = (type) => TYPES[type] || [type ? '🍽️' : '📍', 'khac', null];
 
 export const DISTRICTS = ['Quận 1', 'Quận 2', 'Quận 3', 'Quận 4', 'Quận 5', 'Quận 6', 'Quận 7', 'Quận 8', 'Quận 9',
   'Quận 10', 'Quận 11', 'Quận 12', 'Bình Tân', 'Bình Thạnh', 'Gò Vấp', 'Phú Nhuận', 'Tân Bình', 'Tân Phú',
