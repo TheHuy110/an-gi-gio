@@ -14,7 +14,10 @@
 <body>
   <header>
     <h1><a href="./">Ăn Gì Giờ</a></h1>
-    <a class="btn" href="add.html">+ Thêm quán</a>
+    <div class="views">
+      <button id="share-site" type="button" aria-label="Chia sẻ trang web">🔗</button>
+      <a class="btn" href="add.html">+ Thêm quán</a>
+    </div>
   </header>
   <main>
     <nav id="groups" class="groups" aria-label="Nhóm"></nav>
@@ -55,11 +58,11 @@
     </div>
     <section id="list" class="list" hidden></section>
     <dialog id="start" aria-labelledby="start-title">
+      <button id="start-close" type="button" class="close" aria-label="Đóng">✕</button>
       <h2 id="start-title">Bạn đang ở tỉnh nào?</h2>
       <select id="start-province" aria-label="Chọn tỉnh thành"></select>
       <div class="row">
-        <button id="start-locate" type="button">📍 Vị trí của tôi</button>
-        <button id="start-browse" type="button">Chỉ xem thôi</button>
+        <button id="start-locate" type="button" class="btn">📍 Gần tôi</button>
       </div>
     </dialog>
     <dialog id="dialog">

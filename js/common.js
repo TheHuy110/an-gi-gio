@@ -175,3 +175,14 @@ export function placeCard(p, extra = [], { photos = true } = {}) {
     ...extra,
   );
 }
+
+// Mở bảng chia sẻ của máy; trình duyệt không có thì chép link.
+export async function shareLink(url, title) {
+  try {
+    if (navigator.share) return await navigator.share({ title, url });
+    await navigator.clipboard.writeText(url);
+    alert('Đã chép link.');
+  } catch (e) {
+    if (e.name !== 'AbortError') prompt('Chép link này:', url);
+  }
+}

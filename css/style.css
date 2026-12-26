@@ -69,6 +69,7 @@ dialog > .close { float: right; }
 #start h2 { margin-top: 0; font-size: 1.3rem; }
 #start select { width: 100%; }
 #start .row { justify-content: center; }
+.qr { display: block; width: min(240px, 100%); margin: 12px auto; border-radius: 10px; }
 dialog .card { border: 0; padding: 0; }
 .menu-photo { display: block; width: 100%; border-radius: 10px; margin-bottom: 8px; }
 

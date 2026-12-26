@@ -1,7 +1,7 @@
-import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, hasHours, hoursWarning, directionsUrl, photoUrl, photoStrip, isAdmin } from './common.js';
+import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, shareLink, hasHours, hoursWarning, directionsUrl, photoUrl, photoStrip, isAdmin } from './common.js';
 import { editBox } from './edit.js';
 import { HCM, PROVINCES, newProvince, provinceAt, provinceBounds } from './provinces.js';
-import { districtBounds } from './district.js';
+import { districtAt, districtBounds } from './district.js';
 import { DISH_TYPES, DISTRICTS, GROUPS, typeInfo } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -67,6 +67,9 @@ function thumb(p) {
 }
 
 const directions = (p) => el('a', { className: 'btn', href: directionsUrl(p), target: '_blank', rel: 'noopener', textContent: 'Chỉ đường' });
+const siteUrl = () => new URL('./', location.href).href;
+// ?quan=id mở quán để xem; ?place=id (cảnh báo trùng) mở thẳng phần sửa.
+const shareButton = (p, text) => el('button', { type: 'button', textContent: text, ariaLabel: `Chia sẻ ${p.name}`, onclick: () => shareLink(`${siteUrl()}?quan=${p.id}`, p.name) });
 const score = (p) => (p.rating_count ? `★ ${p.rating.toFixed(1)} (${p.rating_count})` : 'Chưa có đánh giá');
 
 // Thẻ gọn: ảnh, tên, điểm, trạng thái. Thông tin còn lại nằm trong "Chi tiết" / "Menu".
@@ -82,7 +85,8 @@ function card(p) {
       el('div', { className: 'row' },
         el('button', { type: 'button', textContent: 'Chi tiết', onclick: () => openDialog(p) }),
         el('button', { type: 'button', textContent: 'Menu', onclick: () => openDialog(p, true) }),
-        directions(p))));
+        directions(p),
+        shareButton(p, '🔗'))));
 }
 
 function openDialog(p, menu = false) {
@@ -103,7 +107,7 @@ function openDialog(p, menu = false) {
       photoStrip(p.dish_photos, `Món ở ${p.name}`),
       el('p', {}, el('strong', { textContent: score(p) })),
       el('div', { className: 'row' }, el('span', { textContent: 'Bạn chấm:' }), stars),
-      directions(p),
+      el('div', { className: 'row' }, directions(p), shareButton(p, '🔗 Chia sẻ quán')),
       editBox(p, { admin, onSaved: saved }),
     ], { photos: false });
   }
@@ -224,7 +228,7 @@ $('sort').addEventListener('change', async () => {
   }
   render();
 });
-// Chọn tỉnh theo vị trí (theo hệ 34/63 đang dùng) và đưa bản đồ về chỗ đang đứng.
+// Chọn tỉnh (và quận, nếu ở TP.HCM cũ) theo vị trí, xếp quán gần trước và đưa bản đồ về chỗ đang đứng.
 async function locate(button) {
   button.disabled = true;
   try {
@@ -232,7 +236,12 @@ async function locate(button) {
     const old = provinceAt(...position);
     if (!old) throw new Error('Vị trí của bạn nằm ngoài Việt Nam.');
     here = position;
+    await ready; // cần danh sách quán để biết quận có quán nào không
     $('province').value = $('system').value === 'new' ? newProvince(old) : old;
+    // Quận chưa có quán nào thì để "Tất cả quận" cho khỏi trống trơn.
+    const district = old === HCM ? districtAt(...position) : '';
+    $('district').value = places.some((p) => p.province === HCM && p.district === district) ? district : '';
+    $('sort').value = 'near';
     remember();
     render(false);
     needFit = false;
@@ -266,7 +275,7 @@ $('start-province').addEventListener('change', () => {
 $('start-locate').addEventListener('click', async () => {
   if (await locate($('start-locate'))) $('start').close();
 });
-$('start-browse').addEventListener('click', () => $('start').close());
+$('start-close').addEventListener('click', () => $('start').close());
 // Đóng kiểu nào (kể cả phím Esc) cũng coi là đã trả lời.
 $('start').addEventListener('close', remember);
 $('surprise').addEventListener('click', () => {
@@ -283,6 +292,27 @@ $('surprise').addEventListener('click', () => {
   c.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
+$('share-site').addEventListener('click', () => {
+  inDialog = null;
+  // Mã QR: đặt ảnh vào img/qr.png; chưa có thì chỉ hiện link.
+  $('dialog-body').replaceChildren(el('h3', { textContent: 'Chia sẻ Ăn Gì Giờ' }),
+    el('img', { className: 'qr', src: 'img/qr.png', alt: 'Mã QR của trang web', onerror: (e) => e.target.remove() }),
+    el('p', { className: 'meta', textContent: siteUrl() }),
+    el('button', { type: 'button', className: 'btn', textContent: '🔗 Gửi link', onclick: () => shareLink(siteUrl(), 'Ăn Gì Giờ') }));
+  $('dialog').showModal();
+});
+
+// Đến từ link chia sẻ quán: mở quán đó, đóng lại thì thấy nó trên bản đồ.
+const sharedId = new URLSearchParams(location.search).get('quan');
+function openShared() {
+  const p = places.find((x) => x.id === sharedId);
+  if (!p) return;
+  history.replaceState(null, '', location.pathname);
+  map.setView([p.lat, p.lng], 16, { animate: false });
+  select(p);
+  openDialog(p);
+}
+
 // Đến từ cảnh báo quán trùng (?place=id): mở thẳng quán đó ở phần sửa thông tin.
 const target = new URLSearchParams(location.search).get('place');
 function openTarget() {
@@ -294,5 +324,6 @@ function openTarget() {
   box.open = true;
   box.scrollIntoView();
 }
-if (!target) start();
-load().then(() => { setGroup(group); render(); openTarget(); }).catch((e) => { $('status').textContent = `Không tải được dữ liệu: ${e.message}`; });
+if (!target && !sharedId) start();
+const ready = load();
+ready.then(() => { setGroup(group); render(); openTarget(); openShared(); }).catch((e) => { $('status').textContent = `Không tải được dữ liệu: ${e.message}`; });
