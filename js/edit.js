@@ -1,6 +1,6 @@
 // Ô "Sửa thông tin": người dùng gửi phần thay đổi chờ duyệt, admin lưu thẳng.
 import { db, ensureUser, el, uploadPhotos, splitDishes, photoUrl, makeMap, inVietnam, readMapsLink, dropUnusedPhotos, findAddress } from './common.js';
-import { findMapsUrl } from './gmaps.js';
+import { findMapsUrl, parseCoords } from './gmaps.js';
 import { districtAt } from './district.js';
 import { HCM, provinceAt } from './provinces.js';
 import { DISH_TYPES, DISTRICTS } from './config.js';
@@ -43,7 +43,8 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     label('Mở cửa', input('open_time', time(p.open_time), { type: 'time' })),
     label('Đóng cửa (24 giờ: giống giờ mở)', input('close_time', time(p.close_time), { type: 'time' })),
     label('Link Google Maps', input('gmaps', p.gmaps_url, { maxLength: 2500 })),
-    el('p', { className: 'meta', textContent: 'Vị trí: kéo ghim hoặc bấm lên bản đồ.' }),
+    label('Tọa độ', input('coords', '', { maxLength: 60, placeholder: 'Dán từ Google Maps: 10.29123, 105.76123' })),
+    el('p', { className: 'meta', textContent: 'Vị trí: dán tọa độ, kéo ghim hoặc bấm lên bản đồ.' }),
     mapBox, ...photoFields, button, status);
   const say = (msg) => { status.textContent = msg; };
   form.elements.district.disabled = provinceAt(p.lat, p.lng) !== HCM;
@@ -70,6 +71,15 @@ export function editBox(p, { admin = false, onSaved } = {}) {
   });
 
   let request = 0;
+  form.elements.coords.addEventListener('input', (event) => {
+    const at = parseCoords(event.target.value);
+    if (!at || !map) return;
+    if (!inVietnam(...at)) return say('Tọa độ nằm ngoài Việt Nam.');
+    request++; // thay cho lần đọc link đang chạy
+    setPin(at);
+    map.setView(at, 17);
+    say('Đã dời ghim theo tọa độ.');
+  });
   form.elements.gmaps.addEventListener('input', async (event) => {
     const mine = ++request;
     const url = findMapsUrl(event.target.value);

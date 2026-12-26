@@ -10,6 +10,12 @@ export function findMapsUrl(text) {
   return found.map((u) => u.replace(/^http:/, 'https:')).find((u) => u.length <= 2000 && ALLOWED.test(u)) || null;
 }
 
+// Tọa độ chép từ Google Maps, dạng "10.29, 105.76". Trả về [lat, lng] hoặc null.
+export function parseCoords(text) {
+  const m = text.trim().replace(/^\(|\)$/g, '').match(PAIR);
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+
 export const isShortLink = (url) => SHORT.test(url);
 
 const decode = (s) => {

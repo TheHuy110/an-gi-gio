@@ -1,5 +1,5 @@
 import { db, ensureUser, makeMap, getPosition, uploadPhotos, inVietnam, splitDishes, findAddress } from './common.js';
-import { findMapsUrl, isShortLink, parseMapsUrl } from './gmaps.js';
+import { findMapsUrl, isShortLink, parseMapsUrl, parseCoords } from './gmaps.js';
 import { guessDistrict, districtAt } from './district.js';
 import { HCM, provinceAt } from './provinces.js';
 import { DISH_TYPES, DISTRICTS } from './config.js';
@@ -102,6 +102,20 @@ async function readLink() {
 }
 form.elements.gmaps.addEventListener('input', readLink);
 map.on('click', (e) => setPin(e.latlng));
+const coordsStatus = document.getElementById('coords-status');
+const coordsHelp = coordsStatus.textContent;
+form.elements.coords.addEventListener('input', () => {
+  const text = form.elements.coords.value.trim();
+  const at = parseCoords(text);
+  if (!at || !inVietnam(...at)) {
+    coordsStatus.textContent = !text ? coordsHelp : at ? 'Tọa độ nằm ngoài Việt Nam.' : 'Chưa đúng dạng, ví dụ: 10.29123, 105.76123';
+    return;
+  }
+  search++; // tọa độ dán tay thay cho lần tìm địa chỉ đang chạy
+  setPin(at);
+  map.setView(at, 17);
+  coordsStatus.textContent = '✅ Đã ghim đúng tọa độ.';
+});
 document.getElementById('locate').addEventListener('click', async () => {
   try {
     const here = await getPosition();
@@ -152,6 +166,7 @@ form.addEventListener('submit', async (event) => {
     search++;
     source = '';
     addressStatus.textContent = '';
+    coordsStatus.textContent = coordsHelp;
     status.textContent = '✅ Đã gửi! Quán sẽ hiện sau khi admin duyệt.';
   } catch (e) {
     status.textContent = `Gửi chưa được: ${e.message}`;
