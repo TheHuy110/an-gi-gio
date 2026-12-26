@@ -6,6 +6,7 @@ Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. All of
 - Anonymous sign-ins count as `authenticated`: admin rights come only from the `admins` table (`is_admin()`).
 - Any schema change goes in `supabase/schema.sql` (re-runnable) with RLS and explicit grants.
 - Never scrape data: take only what the pasted link's URL or an allowed API gives; the rest is typed by hand.
+- No Google Places API (terms: no non-Google maps, coords cached 30 days max). Approximate or missing pin shows `#pin-hint` asking for pasted coordinates.
 - Duplicates: `certain` in `duplicate_matches` is the only auto-reject (silent, status `rejected`, admin audits); keep it strict. Non-admins never see pending matches. Admin inserts publish directly.
 - New places and all user edits (`suggestions`; null = unchanged) stay hidden until admin approves; admin edits save directly (js/edit.js).
 - `dish_photos` = real food (card thumbnail, type image only as fallback); `photos` = menu/shop. Delete storage files only via `dropUnusedPhotos`.

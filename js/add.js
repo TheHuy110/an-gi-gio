@@ -30,13 +30,30 @@ const fillDistrict = () => {
 };
 form.elements.address.addEventListener('input', fillDistrict);
 
+// Ghim chưa chính xác (hoặc link không có vị trí) thì nhắc dán tọa độ.
+const pinHint = document.getElementById('pin-hint');
+let needsCoords = false;
+function updateHint() {
+  pinHint.hidden = !(source === 'search' || source === 'area' || (!pin && needsCoords));
+  if (pinHint.hidden) return pinHint.replaceChildren();
+  const link = findMapsUrl(form.elements.gmaps.value);
+  pinHint.replaceChildren(
+    el('p', { className: 'warn', textContent: pin ? '⚠️ Ghim này chưa chính xác. Dán tọa độ để ghim đúng quán:' : '⚠️ Chưa có vị trí. Dán tọa độ để ghim quán:' }),
+    el('ol', {},
+      el('li', {}, link ? el('a', { href: link, target: '_blank', rel: 'noopener', textContent: 'Mở quán trong Google Maps' }) : 'Mở quán trong Google Maps'),
+      el('li', { textContent: 'Nhấn giữ vào quán (máy tính: bấm chuột phải), chép dãy số.' }),
+      el('li', { textContent: 'Dán vào ô Tọa độ ngay bên dưới.' })),
+  );
+}
+
 // Ai đặt ghim: 'user', 'link', 'search' (theo đường) hay 'area' (chỉ tới khu vực, phải kéo lại).
 let source = '';
 function setPin(latlng, from = 'user') {
   if (pin) pin.setLatLng(latlng);
-  else pin = L.marker(latlng, { draggable: true }).addTo(map).on('dragend', () => { source = 'user'; fillDistrict(); });
+  else pin = L.marker(latlng, { draggable: true }).addTo(map).on('dragend', () => { source = 'user'; fillDistrict(); updateHint(); });
   source = from;
   fillDistrict();
+  updateHint();
   scheduleCheck();
 }
 
@@ -108,6 +125,8 @@ async function readLink() {
   const text = form.elements.gmaps.value.trim();
   const say = (msg) => { linkStatus.textContent = msg; };
   gmapsId = '';
+  needsCoords = false;
+  updateHint();
   if (!text) return say('');
   let url = findMapsUrl(text);
   if (!url) return say('Đây không phải link Google Maps.');
@@ -119,7 +138,11 @@ async function readLink() {
       url = data.url;
     }
   } catch {
-    if (current === request) say('Chưa đọc được link rút gọn. Link vẫn được lưu, hãy ghim vị trí trên bản đồ.');
+    if (current === request) {
+      say('Chưa đọc được link rút gọn. Link vẫn được lưu, hãy ghim vị trí trên bản đồ.');
+      needsCoords = true;
+      updateHint();
+    }
     return;
   }
   if (current !== request) return; // người dùng đã dán link khác
@@ -136,6 +159,8 @@ async function readLink() {
   if (found.lat === undefined) {
     // Ghim còn lại từ link/địa chỉ trước không phải của quán này.
     if (pin && source !== 'user') source = 'search';
+    needsCoords = true;
+    updateHint();
     if (linkAddress) return searchPin(linkAddress, say);
     return say('Link không có vị trí. Hãy chép địa chỉ từ Google Maps dán vào ô Địa chỉ.');
   }
@@ -166,6 +191,8 @@ function resetForm() {
   dismissed.clear();
   box.hidden = true;
   source = '';
+  needsCoords = false;
+  updateHint();
   addressStatus.textContent = '';
   coordsStatus.textContent = coordsHelp;
   fillDistrict();
