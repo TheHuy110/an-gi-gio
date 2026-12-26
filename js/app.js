@@ -137,7 +137,8 @@ function select(p) {
 
 function pinIcon(p) {
   const [emoji, , g] = typeInfo(p.dish_type);
-  return L.divIcon({ className: 'pin-wrap', html: el('div', { className: `pin ${g || ''}`, textContent: emoji }), iconSize: [38, 38], iconAnchor: [19, 19] });
+  const status = !hasHours(p) ? 'unknown' : isOpenNow(p) ? 'on' : 'off';
+  return L.divIcon({ className: 'pin-wrap', html: el('div', { className: `pin ${g || ''} ${status}`, textContent: emoji }), iconSize: [38, 38], iconAnchor: [19, 19] });
 }
 
 // Ưu tiên khung các quán đang hiện; chưa có quán thì khung quận / tỉnh đang chọn.
