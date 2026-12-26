@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, CENTER } from './config.js';
 import { isShortLink, parseMapsUrl, addressQueries, formatOsmAddress } from './gmaps.js';
-import { HCM, newProvince, provinceAt } from './provinces.js';
+import { HCM, provinceAt } from './provinces.js';
 
 export const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -153,10 +153,10 @@ export const getPosition = () => new Promise((resolve, reject) => {
   );
 });
 
-// Quận chỉ có nghĩa trong TP.HCM cũ; tỉnh thành hiện theo tên mới.
+// Quận chỉ có nghĩa trong TP.HCM cũ; tỉnh thành hiện theo tên cũ (63).
 function areaText(p) {
   const old = p.lat == null ? '' : provinceAt(p.lat, p.lng);
-  return old === HCM || !old ? [p.district, newProvince(old)] : [newProvince(old)];
+  return old === HCM || !old ? [p.district, old] : [old];
 }
 
 export function placeCard(p, extra = [], { photos = true } = {}) {

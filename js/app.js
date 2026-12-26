@@ -11,6 +11,8 @@ fill($('district'), 'Tất cả quận', DISTRICTS);
 function fillProvinces() {
   $('province').replaceChildren();
   fill($('province'), 'Tất cả tỉnh thành', PROVINCES[$('system').value]);
+  $('start-province').replaceChildren();
+  fill($('start-province'), 'Chọn tỉnh thành…', PROVINCES[$('system').value]);
 }
 fillProvinces();
 
@@ -211,7 +213,10 @@ $('dialog').addEventListener('click', (e) => { if (e.target === $('dialog')) $('
 $('dialog').addEventListener('close', () => { inDialog = null; });
 
 $('system').addEventListener('input', () => { fillProvinces(); render(); });
-for (const id of ['q', 'type', 'province', 'district', 'open']) $(id).addEventListener('input', () => render());
+for (const id of ['q', 'type', 'province', 'district']) $(id).addEventListener('input', () => render());
+// Bật/tắt "Đang mở cửa" chỉ lọc lại quán, giữ nguyên chỗ đang xem trên bản đồ.
+$('open').addEventListener('input', () => render(false));
+for (const id of ['province', 'district']) $(id).addEventListener('input', remember);
 $('sort').addEventListener('change', async () => {
   if ($('sort').value === 'near' && !here) {
     try { here = await getPosition(); } catch (e) { alert(e.message); $('sort').value = 'new'; }
@@ -219,24 +224,50 @@ $('sort').addEventListener('change', async () => {
   render();
 });
 // Chọn tỉnh theo vị trí (theo hệ 34/63 đang dùng) và đưa bản đồ về chỗ đang đứng.
-$('locate').addEventListener('click', async () => {
-  $('locate').disabled = true;
+async function locate(button) {
+  button.disabled = true;
   try {
     const position = await getPosition();
     const old = provinceAt(...position);
     if (!old) throw new Error('Vị trí của bạn nằm ngoài Việt Nam.');
     here = position;
     $('province').value = $('system').value === 'new' ? newProvince(old) : old;
+    remember();
     render(false);
     needFit = false;
     setView(false);
     map.setView(here, 14);
+    return true;
   } catch (e) {
     alert(e.message);
+    return false;
   } finally {
-    $('locate').disabled = false;
+    button.disabled = false;
   }
+}
+$('locate').addEventListener('click', () => locate($('locate')));
+
+// Vừa mở trang thì hỏi tỉnh. Nhớ câu trả lời trong tab này để qua trang khác rồi quay lại không bị hỏi lại.
+function remember() {
+  try { sessionStorage.setItem('province', $('province').value); } catch { /* trình duyệt chặn lưu */ }
+}
+function start() {
+  let saved = null;
+  try { saved = sessionStorage.getItem('province'); } catch { /* hỏi lại */ }
+  if (saved === null) return $('start').showModal();
+  $('province').value = saved;
+}
+$('start-province').addEventListener('change', () => {
+  $('province').value = $('start-province').value;
+  $('start').close();
+  render();
 });
+$('start-locate').addEventListener('click', async () => {
+  if (await locate($('start-locate'))) $('start').close();
+});
+$('start-browse').addEventListener('click', () => $('start').close());
+// Đóng kiểu nào (kể cả phím Esc) cũng coi là đã trả lời.
+$('start').addEventListener('close', remember);
 $('surprise').addEventListener('click', () => {
   if (!shown.length) return;
   const p = shown[Math.floor(Math.random() * shown.length)];
@@ -251,4 +282,5 @@ $('surprise').addEventListener('click', () => {
   c.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
+start();
 load().then(() => render()).catch((e) => { $('status').textContent = `Không tải được dữ liệu: ${e.message}`; });

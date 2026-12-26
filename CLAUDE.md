@@ -13,3 +13,4 @@ Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. All of
 - Province is derived from the pin (`provinceAt`, 63 old names; `newProvince` maps to 34), never stored. District shows and filters only inside old HCMC.
 - Unknown hours count as open but show `hoursWarning`; `provinceBounds` skips far islands so the map doesn't zoom out to sea.
 - Address searches keep the town and drop the postcode (`addressQueries`); address comes from the link; if it has none (desktop links), fill an editable guess from OSM reverse geocoding (`addressAt`), never over typed text. Area-only pins must be dragged before submit.
+- The 34-province system is hidden for now (`#system` hidden, default old 63). Visitors are asked for a province on open (once per tab). "Open now" re-filters with `render(false)` so the map stays put.

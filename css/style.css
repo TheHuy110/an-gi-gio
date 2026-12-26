@@ -65,6 +65,10 @@ button, .btn { cursor: pointer; }
 dialog { width: min(520px, calc(100% - 24px)); max-height: 85dvh; padding: 16px; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 16px; overflow-wrap: anywhere; }
 dialog::backdrop { background: #000b; }
 dialog > .close { float: right; }
+#start { text-align: center; }
+#start h2 { margin-top: 0; font-size: 1.3rem; }
+#start select { width: 100%; }
+#start .row { justify-content: center; }
 dialog .card { border: 0; padding: 0; }
 .menu-photo { display: block; width: 100%; border-radius: 10px; margin-bottom: 8px; }
 

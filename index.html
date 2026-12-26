@@ -22,9 +22,10 @@
       <details class="more" open>
         <summary>Bộ lọc</summary>
         <div class="filters">
-          <select id="system" aria-label="Hệ tỉnh thành">
+          <!-- Tạm ẩn hệ 34/63 cho gọn; mặc định 63 tỉnh cũ. -->
+          <select id="system" aria-label="Hệ tỉnh thành" hidden>
             <option value="new">34 tỉnh thành (mới)</option>
-            <option value="old">63 tỉnh thành (cũ)</option>
+            <option value="old" selected>63 tỉnh thành (cũ)</option>
           </select>
           <select id="province" aria-label="Tỉnh thành"></select>
           <select id="district" aria-label="Quận" hidden></select>
@@ -50,6 +51,14 @@
       <div id="sheet" class="sheet" hidden></div>
     </div>
     <section id="list" class="list" hidden></section>
+    <dialog id="start" aria-labelledby="start-title">
+      <h2 id="start-title">Bạn đang ở tỉnh nào?</h2>
+      <select id="start-province" aria-label="Chọn tỉnh thành"></select>
+      <div class="row">
+        <button id="start-locate" type="button">📍 Vị trí của tôi</button>
+        <button id="start-browse" type="button">Chỉ xem thôi</button>
+      </div>
+    </dialog>
     <dialog id="dialog">
       <button id="close" type="button" class="close" aria-label="Đóng">✕</button>
       <div id="dialog-body"></div>
