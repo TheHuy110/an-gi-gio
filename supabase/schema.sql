@@ -120,11 +120,11 @@ alter table public.suggestions add constraint suggestions_pin check ((lat is nul
 alter table public.places drop constraint if exists places_type_list;
 alter table public.places add constraint places_type_list check (dish_type in ('Món nước', 'Món khô / Cơm / Bún trộn', 'Món lẩu', 'Món chay', 'Món ăn vặt / Chè', 'Món nhậu / Tụ tập', 'Đồ uống', 'Chơi'));
 alter table public.places drop constraint if exists places_tags_list;
-alter table public.places add constraint places_tags_list check (tags <@ array['Bò', 'Heo', 'Gà / Vịt', 'Hải sản', 'Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu', 'Cuốn / Chấm', 'Nướng', 'Gia đình']);
+alter table public.places add constraint places_tags_list check (tags <@ array['Bò', 'Heo', 'Gà / Vịt', 'Hải sản', 'Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu', 'Cuốn / Chấm', 'Nướng', 'Buffet', 'Gia đình']);
 alter table public.suggestions drop constraint if exists suggestions_type_list;
 alter table public.suggestions add constraint suggestions_type_list check (dish_type in ('Món nước', 'Món khô / Cơm / Bún trộn', 'Món lẩu', 'Món chay', 'Món ăn vặt / Chè', 'Món nhậu / Tụ tập', 'Đồ uống', 'Chơi'));
 alter table public.suggestions drop constraint if exists suggestions_tags_list;
-alter table public.suggestions add constraint suggestions_tags_list check (tags <@ array['Bò', 'Heo', 'Gà / Vịt', 'Hải sản', 'Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu', 'Cuốn / Chấm', 'Nướng', 'Gia đình']);
+alter table public.suggestions add constraint suggestions_tags_list check (tags <@ array['Bò', 'Heo', 'Gà / Vịt', 'Hải sản', 'Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu', 'Cuốn / Chấm', 'Nướng', 'Buffet', 'Gia đình']);
 
 -- Nới giới hạn tọa độ từ TP.HCM ra cả Việt Nam (cho bảng đã tạo trước đó).
 alter table public.places drop constraint if exists places_lat_check;
