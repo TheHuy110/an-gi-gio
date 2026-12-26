@@ -52,6 +52,9 @@ alter table public.places drop constraint if exists places_dish_photos_check;
 alter table public.places add constraint places_dish_photos_check
   check (cardinality(dish_photos) <= 3 and array_to_string(dish_photos, ',') ~ '^[0-9a-z,./-]*$');
 
+-- Tag cố định (js/config.js).
+alter table public.places add column if not exists tags text[] not null default '{}';
+
 -- Thông tin người dùng sửa / bổ sung, chờ admin duyệt. Cột null = không đổi.
 create table if not exists public.suggestions (
   id uuid primary key default gen_random_uuid(),
@@ -66,9 +69,7 @@ create table if not exists public.suggestions (
     and gmaps_url ~ '^https://(maps\.app\.goo\.gl/|goo\.gl/maps/|(www\.)?google\.com(\.vn)?/maps|maps\.google\.com(\.vn)?[/?])'),
   photos text[] not null default '{}' check (cardinality(photos) <= 3 and array_to_string(photos, ',') ~ '^[0-9a-z,./-]*$'),
   submitted_by uuid not null default auth.uid(),
-  created_at timestamptz not null default now(),
-  check ((open_time is null) = (close_time is null)),
-  check (num_nonnulls(dishes, dish_type, district, address, open_time, gmaps_url) > 0 or cardinality(photos) > 0)
+  created_at timestamptz not null default now()
 );
 
 alter table public.suggestions add column if not exists name text check (char_length(name) between 1 and 120);
@@ -79,13 +80,51 @@ alter table public.suggestions add column if not exists dish_photos text[] not n
 -- Ảnh đề nghị gỡ (ảnh menu hoặc ảnh món).
 alter table public.suggestions add column if not exists remove_photos text[] not null default '{}'
   check (cardinality(remove_photos) <= 6);
+alter table public.suggestions add column if not exists tags text[];
+alter table public.suggestions drop constraint if exists suggestions_check; -- ràng buộc cũ
 alter table public.suggestions drop constraint if exists suggestions_check1; -- ràng buộc "không rỗng" cũ
 alter table public.suggestions drop constraint if exists suggestions_not_empty;
+alter table public.suggestions drop constraint if exists suggestions_hours;
+alter table public.suggestions add constraint suggestions_hours check ((open_time is null) = (close_time is null));
+
+-- Chuyển loại cũ sang loại mới + tag. Chạy lại không đổi gì thêm.
+create or replace function pg_temp.new_type(t text) returns text language sql immutable as
+$$ select case
+  when t in ('Bún / Phở / Mì', 'Món nước') then 'Món nước'
+  when t in ('Cơm', 'Bánh mì / Bánh', 'Món Nhật', 'Món Hàn', 'Món Âu', 'Món khô / Cơm / Bún trộn') then 'Món khô / Cơm / Bún trộn'
+  when t in ('Lẩu', 'Món lẩu') then 'Món lẩu'
+  when t in ('Chay', 'Món chay') then 'Món chay'
+  when t in ('Ăn vặt', 'Chè / Tráng miệng', 'Món ăn vặt / Chè') then 'Món ăn vặt / Chè'
+  when t in ('Quán nhậu', 'Nướng', 'Hải sản / Ốc', 'Món nhậu / Tụ tập') then 'Món nhậu / Tụ tập'
+  when t in ('Cà phê / Trà sữa', 'Đồ uống') then 'Đồ uống'
+  when t = 'Chơi' then 'Chơi'
+end $$;
+create or replace function pg_temp.type_tag(t text) returns text language sql immutable as
+$$ select case t when 'Món Nhật' then 'Nhật' when 'Món Hàn' then 'Hàn' when 'Món Âu' then 'Âu'
+  when 'Nướng' then 'Nướng' when 'Hải sản / Ốc' then 'Hải sản' end $$;
+update public.places set tags = array_append(tags, pg_temp.type_tag(dish_type))
+  where pg_temp.type_tag(dish_type) is not null and not tags @> array[pg_temp.type_tag(dish_type)];
+update public.places set dish_type = pg_temp.new_type(dish_type) where dish_type is distinct from pg_temp.new_type(dish_type);
+update public.suggestions set tags = array[pg_temp.type_tag(dish_type)] where tags is null and pg_temp.type_tag(dish_type) is not null;
+update public.suggestions set dish_type = pg_temp.new_type(dish_type) where dish_type is distinct from pg_temp.new_type(dish_type);
+delete from public.suggestions where num_nonnulls(name, dishes, dish_type, district, address, open_time, gmaps_url, lat, tags) = 0
+  and cardinality(photos) + cardinality(dish_photos) + cardinality(remove_photos) = 0;
+
 alter table public.suggestions add constraint suggestions_not_empty check (
-  num_nonnulls(name, dishes, dish_type, district, address, open_time, gmaps_url, lat) > 0
+  num_nonnulls(name, dishes, dish_type, district, address, open_time, gmaps_url, lat, tags) > 0
   or cardinality(photos) + cardinality(dish_photos) + cardinality(remove_photos) > 0);
 alter table public.suggestions drop constraint if exists suggestions_pin;
 alter table public.suggestions add constraint suggestions_pin check ((lat is null) = (lng is null));
+
+-- Loại và tag chỉ nhận trong danh sách cố định.
+alter table public.places drop constraint if exists places_type_list;
+alter table public.places add constraint places_type_list check (dish_type in ('Món nước', 'Món khô / Cơm / Bún trộn', 'Món lẩu', 'Món chay', 'Món ăn vặt / Chè', 'Món nhậu / Tụ tập', 'Đồ uống', 'Chơi'));
+alter table public.places drop constraint if exists places_tags_list;
+alter table public.places add constraint places_tags_list check (tags <@ array['Bò', 'Heo', 'Gà / Vịt', 'Hải sản', 'Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu', 'Cuốn / Chấm', 'Nướng', 'Gia đình']);
+alter table public.suggestions drop constraint if exists suggestions_type_list;
+alter table public.suggestions add constraint suggestions_type_list check (dish_type in ('Món nước', 'Món khô / Cơm / Bún trộn', 'Món lẩu', 'Món chay', 'Món ăn vặt / Chè', 'Món nhậu / Tụ tập', 'Đồ uống', 'Chơi'));
+alter table public.suggestions drop constraint if exists suggestions_tags_list;
+alter table public.suggestions add constraint suggestions_tags_list check (tags <@ array['Bò', 'Heo', 'Gà / Vịt', 'Hải sản', 'Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu', 'Cuốn / Chấm', 'Nướng', 'Gia đình']);
 
 -- Nới giới hạn tọa độ từ TP.HCM ra cả Việt Nam (cho bảng đã tạo trước đó).
 alter table public.places drop constraint if exists places_lat_check;
@@ -268,6 +307,7 @@ begin
     name = coalesce(s.name, p.name),
     dishes = coalesce(s.dishes, p.dishes),
     dish_type = coalesce(s.dish_type, p.dish_type),
+    tags = coalesce(s.tags, p.tags),
     district = coalesce(s.district, p.district),
     address = coalesce(s.address, p.address),
     open_time = coalesce(s.open_time, p.open_time),

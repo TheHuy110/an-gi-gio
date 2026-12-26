@@ -2,7 +2,8 @@ import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpen
 import { editBox } from './edit.js';
 import { HCM, PROVINCES, newProvince, provinceAt, provinceBounds } from './provinces.js';
 import { districtAt, districtBounds } from './district.js';
-import { DISH_TYPES, DISTRICTS, GROUPS, typeInfo } from './config.js';
+import { DISH_TYPES, DISTRICTS, GROUPS, TAGS, typeInfo } from './config.js';
+import { tagField } from './tags.js';
 
 const $ = (id) => document.getElementById(id);
 const fill = (select, all, values) => select.append(new Option(all, ''), ...values.map((v) => new Option(v)));
@@ -15,6 +16,7 @@ function fillProvinces() {
   fill($('start-province'), 'Chọn tỉnh thành…', PROVINCES[$('system').value]);
 }
 fillProvinces();
+const tagFilter = tagField($('tag-filter'));
 
 const map = makeMap('map');
 const markers = L.layerGroup().addTo(map);
@@ -157,7 +159,11 @@ function render(fit = true) {
   $('district').hidden = province !== HCM;
   if ($('district').hidden) $('district').value = '';
   const district = $('district').value;
+  const tags = tagFilter.get();
+  // Cùng nhóm tag: khớp một là được. Khác nhóm: phải khớp cả.
+  const wanted = Object.values(TAGS).map((list) => list.filter((t) => tags.includes(t))).filter((list) => list.length);
   const matched = places.filter((p) =>
+    wanted.every((list) => list.some((t) => p.tags?.includes(t))) &&
     (!group || typeInfo(p.dish_type)[2] === group) &&
     (!type || p.dish_type === type) &&
     (!province || (system === 'new' ? newProvince(p.province) : p.province) === province) &&
@@ -189,8 +195,7 @@ function render(fit = true) {
 // Chọn nhóm lớn thì ô "Loại" chỉ còn các loại trong nhóm đó.
 function setGroup(value) {
   group = value;
-  const all = new Set([...DISH_TYPES, ...places.map((p) => p.dish_type).filter(Boolean)]);
-  const types = [...all].filter((t) => !group || typeInfo(t)[2] === group);
+  const types = DISH_TYPES.filter((t) => !group || typeInfo(t)[2] === group);
   $('type').replaceChildren();
   fill($('type'), 'Tất cả loại', types);
   $('type').hidden = types.length < 2;
@@ -217,6 +222,7 @@ $('close').addEventListener('click', () => $('dialog').close());
 $('dialog').addEventListener('click', (e) => { if (e.target === $('dialog')) $('dialog').close(); });
 $('dialog').addEventListener('close', () => { inDialog = null; });
 
+$('tag-filter').addEventListener('change', () => render());
 $('system').addEventListener('input', () => { fillProvinces(); render(); });
 for (const id of ['q', 'type', 'province', 'district']) $(id).addEventListener('input', () => render());
 // Bật/tắt "Đang mở cửa" chỉ lọc lại quán, giữ nguyên chỗ đang xem trên bản đồ.

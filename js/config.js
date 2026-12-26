@@ -2,30 +2,27 @@
 export const SUPABASE_URL = 'https://rceumtuawvdvsmgxzgvo.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_18oQU_3WlvuxJZBnIwEqDg_ofPGXh59';
 
-// Loại quán: [emoji ghim, tên file ảnh trong img/types/, nhóm lớn]
+// Loại quán (cố định, mỗi quán một loại): [emoji ghim, tên file ảnh trong img/types/, nhóm lớn]
 export const TYPES = {
-  'Cơm': ['🍚', 'com', 'an'],
-  'Bún / Phở / Mì': ['🍜', 'bun-pho-mi', 'an'],
-  'Bánh mì / Bánh': ['🥖', 'banh', 'an'],
-  'Lẩu': ['🍲', 'lau', 'an'],
-  'Nướng': ['🍖', 'nuong', 'an'],
-  'Hải sản / Ốc': ['🦐', 'hai-san', 'an'],
-  'Quán nhậu': ['🍻', 'nhau', 'uong'],
-  'Chay': ['🥗', 'chay', 'an'],
-  'Ăn vặt': ['🍢', 'an-vat', 'an'],
-  'Chè / Tráng miệng': ['🍧', 'che', 'an'],
-  'Cà phê / Trà sữa': ['🧋', 'ca-phe', 'uong'],
-  'Món Nhật': ['🍣', 'nhat', 'an'],
-  'Món Hàn': ['🥘', 'han', 'an'],
-  'Món Âu': ['🍝', 'au', 'an'],
+  'Món nước': ['🍜', 'bun-pho-mi', 'an'],
+  'Món khô / Cơm / Bún trộn': ['🍚', 'com', 'an'],
+  'Món lẩu': ['🍲', 'lau', 'an'],
+  'Món chay': ['🥗', 'chay', 'an'],
+  'Món ăn vặt / Chè': ['🍧', 'an-vat', 'an'],
+  'Món nhậu / Tụ tập': ['🍻', 'nhau', 'uong'],
+  'Đồ uống': ['🧋', 'ca-phe', 'uong'],
   'Chơi': ['🎡', 'choi', 'choi'],
-  'Khác': ['🍽️', 'khac', 'an'],
 };
 export const DISH_TYPES = Object.keys(TYPES);
+// Tag (cố định, chọn nhiều, không bắt buộc). Đổi danh sách thì đổi cả ràng buộc tags trong supabase/schema.sql.
+export const TAGS = {
+  'Nguyên liệu': ['Bò', 'Heo', 'Gà / Vịt', 'Hải sản'],
+  'Ẩm thực': ['Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu'],
+  'Kiểu': ['Cuốn / Chấm', 'Nướng', 'Gia đình'],
+};
 export const GROUPS = { an: '🍜 Ăn', uong: '🥤 Uống', choi: '🎡 Chơi' };
 // Quán chưa rõ loại: không thuộc nhóm nào, chỉ hiện ở "Tất cả".
-// Loại do người dùng đề xuất chưa được xếp nhóm.
-export const typeInfo = (type) => TYPES[type] || [type ? '🍽️' : '📍', 'khac', null];
+export const typeInfo = (type) => TYPES[type] || ['📍', 'khac', null];
 
 export const DISTRICTS = ['Quận 1', 'Quận 2', 'Quận 3', 'Quận 4', 'Quận 5', 'Quận 6', 'Quận 7', 'Quận 8', 'Quận 9',
   'Quận 10', 'Quận 11', 'Quận 12', 'Bình Tân', 'Bình Thạnh', 'Gò Vấp', 'Phú Nhuận', 'Tân Bình', 'Tân Phú',

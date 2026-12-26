@@ -1,6 +1,5 @@
 import { db, el, placeCard, directionsUrl, hoursText, photoStrip, distanceKm, isAdmin, dropUnusedPhotos } from './common.js';
 import { editBox } from './edit.js';
-import { approvedTypes } from './types.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -27,12 +26,7 @@ function matchList(matches) {
       el('a', { href: directionsUrl(m), target: '_blank', rel: 'noopener', textContent: 'Xem vị trí' })))) : null;
 }
 
-let types = [];
-const newType = (type) => (type && !types.includes(type)
-  ? el('p', { className: 'warn', textContent: `🆕 Loại mới được đề xuất: ${type}` }) : null);
-
 const card = (p, matches = []) => placeCard(p, [
-  newType(p.dish_type),
   matchList(matches),
   el('a', { href: directionsUrl(p), target: '_blank', rel: 'noopener', textContent: 'Xem vị trí' }),
   el('div', { className: 'row' },
@@ -41,7 +35,7 @@ const card = (p, matches = []) => placeCard(p, [
   editBox(p, { admin: true, onSaved: show }),
 ]);
 
-const LABELS = { name: 'Tên', dishes: 'Món', dish_type: 'Loại', district: 'Quận', address: 'Địa chỉ' };
+const LABELS = { name: 'Tên', dishes: 'Món', dish_type: 'Loại', tags: 'Tag', district: 'Quận', address: 'Địa chỉ' };
 
 // Ảnh bị gỡ hoặc bị từ chối sẽ được xóa khỏi kho nếu không còn nơi nào dùng.
 async function decide(s, approve) {
@@ -60,7 +54,6 @@ function suggestionCard(s, place) {
   const text = (v) => (Array.isArray(v) ? v.join(', ') : v);
   return el('article', { className: 'card' },
     el('h3', { textContent: place.name }),
-    newType(s.dish_type),
     ...Object.entries(LABELS).filter(([key]) => s[key]).map(([key, label]) => line(label, text(place[key]), text(s[key]))),
     s.open_time ? line('Giờ', place.open_time && hoursText(place), hoursText(s)) : null,
     s.gmaps_url ? el('p', {}, link(s.gmaps_url, 'Link Google Maps mới')) : null,
@@ -96,7 +89,6 @@ async function show() {
     if (!original || found.some((m) => m.id === original.id)) return found;
     return [{ ...original, meters: Math.round(distanceKm([p.lat, p.lng], [original.lat, original.lng]) * 1000) }, ...found];
   };
-  types = await approvedTypes();
   for (const status of ['pending', 'rejected', 'approved']) {
     const items = await Promise.all(data.filter((p) => p.status === status).map(async (p) => card(p, await matchesOf(p))));
     $(status).replaceChildren(...(items.length ? items : [el('p', { textContent: 'Trống.' })]));

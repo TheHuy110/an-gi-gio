@@ -11,7 +11,7 @@ Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. All of
 - New places and all user edits (`suggestions`; null = unchanged) stay hidden until admin approves; admin edits save directly (js/edit.js).
 - `dish_photos` = real food (card thumbnail, type image only as fallback); `photos` = menu/shop. Delete storage files only via `dropUnusedPhotos`.
 - A place needs only name + pin; every other field must tolerate null. District comes from the pin (`districtAt`), else from the address ward (desktop Maps links carry no address); stays editable.
-- Place types live in `TYPES` (js/config.js): emoji, image slug, group Ăn/Uống/Chơi. The group is derived, never stored. User-proposed types (js/types.js) are just `dish_type` text: shared once a place using it is approved, ungrouped until the category cleanup. Map is the default view; cards stay compact, details and menu photos open on click.
+- Categories (`TYPES`, one per place, group derived) and `TAGS` (multi, optional) are fixed lists in js/config.js, mirrored by check constraints in schema.sql. js/suggest.js pre-fills both on add without overriding user choices. Map is the default view; cards stay compact, details and menu photos open on click.
 - Province is derived from the pin (`provinceAt`, 63 old names; `newProvince` maps to 34), never stored. District shows and filters only inside old HCMC.
 - Unknown hours count as open but show `hoursWarning`; `provinceBounds` skips far islands so the map doesn't zoom out to sea.
 - Address searches keep the town and drop the postcode (`addressQueries`); address comes from the link; if it has none (desktop links), fill an editable guess from OSM reverse geocoding (`addressAt`), never over typed text. Area-only pins must be dragged before submit.

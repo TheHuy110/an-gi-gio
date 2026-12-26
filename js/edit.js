@@ -3,8 +3,8 @@ import { db, ensureUser, el, uploadPhotos, splitDishes, photoUrl, makeMap, inVie
 import { findMapsUrl, parseCoords } from './gmaps.js';
 import { districtAt } from './district.js';
 import { HCM, provinceAt } from './provinces.js';
-import { DISTRICTS } from './config.js';
-import { typeField } from './types.js';
+import { DISTRICTS, DISH_TYPES } from './config.js';
+import { tagField } from './tags.js';
 
 const SETS = [['dish_photos', 'Ảnh món'], ['photos', 'Ảnh menu / quán']];
 const label = (text, input) => el('label', {}, text, input);
@@ -32,13 +32,16 @@ export function editBox(p, { admin = false, onSaved } = {}) {
       label(`${title} (tối đa 3)`, el('input', { name: key, type: 'file', accept: 'image/*', multiple: true })));
   });
 
+  const tagBox = el('div');
+  const tags = tagField(tagBox, p.tags || []);
   const mapBox = el('div', { className: 'map small' });
   const status = el('p', { role: 'status' });
   const button = el('button', { type: 'submit', textContent: admin ? 'Lưu' : 'Gửi chỉnh sửa' });
   const form = el('form', {},
     label('Tên quán', input('name', p.name, { maxLength: 120 })),
     label('Món (cách nhau bằng dấu phẩy)', input('dishes', p.dishes?.join(', '), { maxLength: 600 })),
-    label('Loại', el('select', { name: 'dish_type' })),
+    label('Loại', select('dish_type', DISH_TYPES, p.dish_type)),
+    tagBox,
     label('Quận', select('district', DISTRICTS, p.district)),
     label('Địa chỉ', input('address', p.address, { maxLength: 200 })),
     label('Mở cửa', input('open_time', time(p.open_time), { type: 'time' })),
@@ -48,7 +51,6 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     el('p', { className: 'meta', textContent: 'Vị trí: dán tọa độ, kéo ghim hoặc bấm lên bản đồ.' }),
     mapBox, ...photoFields, button, status);
   const say = (msg) => { status.textContent = msg; };
-  const dishType = typeField(form.elements.dish_type, p.dish_type);
   form.elements.district.disabled = provinceAt(p.lat, p.lng) !== HCM;
 
   let map = null;
@@ -121,7 +123,9 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     const dishes = splitDishes(value('dishes'));
     if (dishes.length > 15) throw new Error('Tối đa 15 món.');
     if (dishes.join() !== (p.dishes || []).join() && (dishes.length || admin)) row.dishes = dishes.length ? dishes : null;
-    set('dish_type', dishType(), p.dish_type || '');
+    set('dish_type', value('dish_type'), p.dish_type || '');
+    const chosen = tags.get();
+    if (chosen.join() !== (p.tags || []).join() && (chosen.length || admin)) row.tags = chosen;
     for (const key of ['district', 'address']) set(key, value(key), p[key] || '');
     const open = value('open_time');
     const close = value('close_time');

@@ -2,23 +2,34 @@ import { db, ensureUser, makeMap, getPosition, uploadPhotos, inVietnam, splitDis
 import { findMapsUrl, isShortLink, parseMapsUrl, parseCoords } from './gmaps.js';
 import { guessDistrict, districtAt } from './district.js';
 import { HCM, provinceAt } from './provinces.js';
-import { DISTRICTS } from './config.js';
-import { typeField } from './types.js';
+import { DISTRICTS, DISH_TYPES } from './config.js';
+import { tagField } from './tags.js';
+import { suggest } from './suggest.js';
 
 const form = document.getElementById('form');
 const status = document.getElementById('status');
 const fill = (select, values) => select.append(new Option('— Chọn —', ''), ...values.map((v) => new Option(v)));
-const dishType = typeField(form.elements.dish_type);
+fill(form.elements.dish_type, DISH_TYPES);
+const tags = tagField(document.getElementById('tags'));
 fill(form.elements.district, DISTRICTS);
 
 const map = makeMap('map');
 let pin = null;
-const auto = { name: '', address: '', district: '' }; // giá trị tự điền, để không ghi đè chữ người dùng gõ
+const auto = { name: '', address: '', district: '', dish_type: '' }; // giá trị tự điền, để không ghi đè chữ người dùng gõ
 function autofill(field, value) {
   const input = form.elements[field];
   if (input.value && input.value !== auto[field]) return;
   input.value = auto[field] = value;
 }
+// Gợi ý loại + tag; đã tự chọn thì không đè nữa.
+let tagsTouched = false;
+function fillSuggestion() {
+  const found = suggest(form.elements.name.value, splitDishes(form.elements.dishes.value));
+  autofill('dish_type', found.type);
+  if (!tagsTouched) tags.set(found.tags);
+}
+for (const name of ['name', 'dishes']) form.elements[name].addEventListener('input', fillSuggestion);
+document.getElementById('tags').addEventListener('change', () => { tagsTouched = true; });
 // Ưu tiên vị trí ghim; chưa ghim (hoặc ghim ngoài ranh giới) thì đoán theo địa chỉ.
 const fillDistrict = () => {
   const at = pin?.getLatLng();
@@ -150,7 +161,7 @@ async function readLink() {
   gmapsId = found.id || '';
   linkAddress = found.address || '';
   scheduleCheck(); // tên có thể vừa được tự điền
-  if (found.name) autofill('name', found.name);
+  if (found.name) { autofill('name', found.name); fillSuggestion(); }
   // Link mới không kèm địa chỉ thì bỏ địa chỉ đã tự điền từ link trước.
   if (linkAddress) autofill('address', linkAddress);
   else if (form.elements.address.value === auto.address) form.elements.address.value = auto.address = '';
@@ -182,7 +193,8 @@ function resetForm() {
   form.reset();
   pin?.remove();
   pin = null;
-  auto.name = auto.address = auto.district = '';
+  auto.name = auto.address = auto.district = auto.dish_type = '';
+  tagsTouched = false;
   linkStatus.textContent = linkAddress = gmapsId = '';
   request++;
   search++;
@@ -252,17 +264,19 @@ form.addEventListener('submit', async (event) => {
     const dishPhotos = await uploadPhotos(user.id, dishFiles);
     const row = {
       name: f.name.value.trim(), dishes: dishes.length ? dishes : null,
-      dish_type: dishType() || null, district: f.district.value || null,
+      dish_type: f.dish_type.value || null, district: f.district.value || null,
       ...(link && { gmaps_url: link }),
       address: f.address.value.trim() || null, lat: at.lat, lng: at.lng,
       open_time: f.open_time.value || null, close_time: f.close_time.value || null, photos, ...(dishPhotos.length && { dish_photos: dishPhotos }),
       ...(gmapsId && { gmaps_id: gmapsId }),
+      ...(tags.get().length && { tags: tags.get() }),
       ...(admin && { status: 'approved' }),
     };
     let { error } = await db.from('places').insert(row);
     // Database chưa chạy schema.sql mới thì chưa có cột gmaps_id.
     if (error?.code === 'PGRST204') {
       delete row.gmaps_id;
+      delete row.tags;
       ({ error } = await db.from('places').insert(row));
     }
     if (error) throw error;
