@@ -38,6 +38,7 @@ const TAG_RULES = {
   'Âu': 'pizza,pasta,spaghetti,mì ý,steak,beefsteak,bít tết,burger,hamburger',
   'Cuốn / Chấm': 'cuốn,chấm',
   'Nướng': 'nướng,bbq,yakiniku',
+  'Buffet': 'buffet,búp phê',
   'Gia đình': 'gia đình,cơm nhà,cơm niêu,cơm quê,bếp nhà',
 };
 

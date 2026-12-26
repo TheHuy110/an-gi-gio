@@ -18,12 +18,12 @@ export const DISH_TYPES = Object.keys(TYPES);
 export const TAGS = {
   'Nguyên liệu': ['Bò', 'Heo', 'Gà / Vịt', 'Hải sản'],
   'Ẩm thực': ['Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu'],
-  'Kiểu': ['Cuốn / Chấm', 'Nướng', 'Gia đình'],
+  'Kiểu': ['Cuốn / Chấm', 'Nướng', 'Buffet', 'Gia đình'],
 };
 export const TAG_EMOJI = {
   'Bò': '🐮', 'Heo': '🐷', 'Gà / Vịt': '🍗', 'Hải sản': '🦐',
   'Bắc': '⛰️', 'Trung': '🏖️', 'Nam': '🌴', 'Hoa': '🥟', 'Thái': '🌶️', 'Nhật': '🍣', 'Hàn': '🥘', 'Âu': '🍝',
-  'Cuốn / Chấm': '🌯', 'Nướng': '🔥', 'Gia đình': '🏠',
+  'Cuốn / Chấm': '🌯', 'Nướng': '🔥', 'Buffet': '🍱', 'Gia đình': '🏠',
 };
 export const tagText = (tag) => `${TAG_EMOJI[tag] || ''} ${tag}`.trim();
 export const GROUPS = { an: '🍜 Ăn', uong: '🥤 Uống', choi: '🎡 Chơi' };
