@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY, CENTER } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, CENTER, tagText } from './config.js';
 import { isShortLink, parseMapsUrl, addressQueries, formatOsmAddress } from './gmaps.js';
 import { HCM, provinceAt } from './provinces.js';
 
@@ -168,7 +168,7 @@ export function placeCard(p, extra = [], { photos = true } = {}) {
     photos ? photoStrip(p.photos, `Menu ${p.name}`) : null,
     el('h3', { textContent: p.name }),
     el('p', { className: 'meta', textContent: [p.dish_type, ...areaText(p), hasHours(p) ? hoursText(p) : null].filter(Boolean).join(' · ') }),
-    p.tags?.length ? el('p', { className: 'meta', textContent: p.tags.map((t) => `#${t}`).join(' ') }) : null,
+    p.tags?.length ? el('p', { className: 'meta', textContent: p.tags.map(tagText).join(' · ') }) : null,
     hoursWarning(p),
     p.dishes?.length ? el('p', { textContent: p.dishes.join(', ') }) : null,
     p.address ? el('p', { className: 'meta', textContent: p.address }) : null,

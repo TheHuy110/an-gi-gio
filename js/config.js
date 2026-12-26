@@ -20,9 +20,17 @@ export const TAGS = {
   'Ẩm thực': ['Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu'],
   'Kiểu': ['Cuốn / Chấm', 'Nướng', 'Gia đình'],
 };
+export const TAG_EMOJI = {
+  'Bò': '🐮', 'Heo': '🐷', 'Gà / Vịt': '🍗', 'Hải sản': '🦐',
+  'Bắc': '⛰️', 'Trung': '🏖️', 'Nam': '🌴', 'Hoa': '🥟', 'Thái': '🌶️', 'Nhật': '🍣', 'Hàn': '🥘', 'Âu': '🍝',
+  'Cuốn / Chấm': '🌯', 'Nướng': '🔥', 'Gia đình': '🏠',
+};
+export const tagText = (tag) => `${TAG_EMOJI[tag] || ''} ${tag}`.trim();
 export const GROUPS = { an: '🍜 Ăn', uong: '🥤 Uống', choi: '🎡 Chơi' };
 // Quán chưa rõ loại: không thuộc nhóm nào, chỉ hiện ở "Tất cả".
 export const typeInfo = (type) => TYPES[type] || ['📍', 'khac', null];
+// Quán có tag Nướng luôn nằm trong "Ăn", kể cả khi loại thuộc nhóm khác (vd quán nhậu).
+export const inGroup = (p, group) => typeInfo(p.dish_type)[2] === group || (group === 'an' && !!p.tags?.includes('Nướng'));
 
 export const DISTRICTS = ['Quận 1', 'Quận 2', 'Quận 3', 'Quận 4', 'Quận 5', 'Quận 6', 'Quận 7', 'Quận 8', 'Quận 9',
   'Quận 10', 'Quận 11', 'Quận 12', 'Bình Tân', 'Bình Thạnh', 'Gò Vấp', 'Phú Nhuận', 'Tân Bình', 'Tân Phú',

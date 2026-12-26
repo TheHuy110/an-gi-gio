@@ -96,3 +96,5 @@ form .map { margin: 12px 0; }
 .tags label, form .tags label, details form .tags label { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; margin: 0; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
 .tags input, details form .tags input { width: auto; }
 .tag-more { flex-basis: 100%; }
+#clear-tags { margin: 8px 0; }
+#clear-tags:disabled { opacity: .5; }

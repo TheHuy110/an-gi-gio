@@ -2,7 +2,7 @@ import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpen
 import { editBox } from './edit.js';
 import { HCM, PROVINCES, newProvince, provinceAt, provinceBounds } from './provinces.js';
 import { districtAt, districtBounds } from './district.js';
-import { DISH_TYPES, DISTRICTS, GROUPS, TAGS, typeInfo } from './config.js';
+import { DISH_TYPES, DISTRICTS, GROUPS, TAGS, typeInfo, inGroup } from './config.js';
 import { tagField } from './tags.js';
 
 const $ = (id) => document.getElementById(id);
@@ -160,11 +160,12 @@ function render(fit = true) {
   if ($('district').hidden) $('district').value = '';
   const district = $('district').value;
   const tags = tagFilter.get();
+  $('clear-tags').disabled = !tags.length;
   // Cùng nhóm tag: khớp một là được. Khác nhóm: phải khớp cả.
   const wanted = Object.values(TAGS).map((list) => list.filter((t) => tags.includes(t))).filter((list) => list.length);
   const matched = places.filter((p) =>
     wanted.every((list) => list.some((t) => p.tags?.includes(t))) &&
-    (!group || typeInfo(p.dish_type)[2] === group) &&
+    (!group || inGroup(p, group)) &&
     (!type || p.dish_type === type) &&
     (!province || (system === 'new' ? newProvince(p.province) : p.province) === province) &&
     (!district || (p.district === district && p.province === HCM)) &&
@@ -202,7 +203,7 @@ function setGroup(value) {
   for (const button of $('groups').children) button.ariaPressed = String(button.value === group);
 }
 $('groups').append(...Object.entries({ '': '🔥 Tất cả', ...GROUPS }).map(([value, text]) => el('button', {
-  type: 'button', value, textContent: text, className: value, onclick: () => { setGroup(value); render(); },
+  type: 'button', value, textContent: text, className: value, onclick: () => { setGroup(value); tagFilter.set([]); render(); },
 })));
 setGroup('');
 
@@ -223,6 +224,7 @@ $('dialog').addEventListener('click', (e) => { if (e.target === $('dialog')) $('
 $('dialog').addEventListener('close', () => { inDialog = null; });
 
 $('tag-filter').addEventListener('change', () => render());
+$('clear-tags').addEventListener('click', () => { tagFilter.set([]); render(); });
 $('system').addEventListener('input', () => { fillProvinces(); render(); });
 for (const id of ['q', 'type', 'province', 'district']) $(id).addEventListener('input', () => render());
 // Bật/tắt "Đang mở cửa" chỉ lọc lại quán, giữ nguyên chỗ đang xem trên bản đồ.
