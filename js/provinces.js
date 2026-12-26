@@ -42,7 +42,10 @@ export const MERGED = {
 
 export const HCM = 'Hồ Chí Minh'; // bản cũ của TP.HCM là nơi duy nhất có lọc quận
 const sorted = (names) => [...names].sort((a, b) => a.localeCompare(b, 'vi'));
-export const PROVINCES = { new: sorted(Object.keys(MERGED)), old: sorted(Object.values(MERGED).flat()) };
+// Hai thành phố đông người dùng nhất đứng đầu, còn lại theo ABC.
+const TOP = [HCM, 'Hà Nội'];
+const ordered = (names) => [...TOP, ...sorted(names).filter((n) => !TOP.includes(n))];
+export const PROVINCES = { new: ordered(Object.keys(MERGED)), old: ordered(Object.values(MERGED).flat()) };
 
 const toNew = Object.fromEntries(Object.entries(MERGED).flatMap(([name, olds]) => olds.map((o) => [o, name])));
 export const newProvince = (old) => toNew[old] || '';
