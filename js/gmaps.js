@@ -51,15 +51,22 @@ export function parseMapsUrl(link) {
   return result;
 }
 
-// Các câu tìm địa chỉ cho OpenStreetMap, từ cụ thể đến rộng: đủ địa chỉ, số + đường, chỉ tên đường.
+// Các câu tìm địa chỉ cho OpenStreetMap, từ cụ thể đến rộng. Câu nào cũng giữ tên thị xã/quận.
+// area = chỉ tìm được khu vực (không có đường), ghim đó chỉ để đưa bản đồ tới gần.
 export function addressQueries(address) {
-  const parts = address.split(',').map((s) => s.trim().replace(/(^|\s)Đ\.\s*/, '$1Đường ')).filter(Boolean);
+  const parts = address.split(',')
+    .map((s) => s.trim().replace(/(^|\s)\d{5,6}$/, '').replace(/(^|\s)Đ\.\s*/, '$1Đường ').trim())
+    .filter((s) => s && !/^(việt nam|vietnam)$/i.test(s));
+  if (!parts.length) return [];
   // Địa chỉ đã ghi tỉnh thành thì tìm theo đó, không thì mặc định TP.HCM.
   const names = [...PROVINCES.new, ...PROVINCES.old];
   const named = parts.slice(1).map((p) => p.replace(/^(thành phố|tp\.?|tỉnh)\s*/i, '').replace(/\s+\d+$/, ''));
   const city = named.find((p) => names.includes(p)) || HCM;
-  const street = parts[0] || '';
-  const road = street.replace(/^(số\s+)?\d[\w/-]*\s+/i, '');
   const full = parts.some((p) => p.includes(city)) ? parts : [...parts, city];
-  return street ? [...new Set([full.join(', '), `${street}, ${city}`, `${road}, ${city}`])] : [];
+  const [street, ...areas] = full;
+  const road = street.replace(/^(số\s+)?\d[\w/-]*\s+/i, '');
+  const near = areas.slice(-2); // bỏ phường/xã: tên cũ có thể không còn trên bản đồ
+  const queries = [full, [road, ...areas], [road, ...near]].map((q) => ({ q: q.join(', '), area: false }));
+  if (areas.length > 1) queries.push({ q: near.join(', '), area: true });
+  return queries.filter((a, i) => queries.findIndex((b) => b.q === a.q) === i);
 }

@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, CENTER } from './config.js';
-import { isShortLink, parseMapsUrl } from './gmaps.js';
+import { isShortLink, parseMapsUrl, addressQueries } from './gmaps.js';
 import { HCM, newProvince, provinceAt } from './provinces.js';
 
 export const db = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -29,6 +29,20 @@ export async function readMapsLink(url) {
     url = data.url;
   }
   return parseMapsUrl(url);
+}
+
+// Tìm vị trí từ địa chỉ (Nominatim), chờ giữa các lần thử để không quá 1 yêu cầu/giây.
+export async function findAddress(address, isStale) {
+  for (const { q, area } of addressQueries(address)) {
+    await new Promise((done) => setTimeout(done, 1100));
+    if (isStale()) return null;
+    const params = new URLSearchParams({ format: 'jsonv2', countrycodes: 'vn', limit: '5', 'accept-language': 'vi', q });
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`);
+    if (!res.ok) return null;
+    const at = (await res.json()).map((r) => [Number(r.lat), Number(r.lon)]).find(([lat, lng]) => inVietnam(lat, lng));
+    if (at) return { at, area };
+  }
+  return null;
 }
 
 // Tạo phần tử bằng textContent để nội dung người dùng gửi không chạy được mã.

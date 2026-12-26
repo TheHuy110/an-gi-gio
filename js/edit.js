@@ -1,5 +1,5 @@
 // Ô "Sửa thông tin": người dùng gửi phần thay đổi chờ duyệt, admin lưu thẳng.
-import { db, ensureUser, el, uploadPhotos, splitDishes, photoUrl, makeMap, inVietnam, readMapsLink, dropUnusedPhotos } from './common.js';
+import { db, ensureUser, el, uploadPhotos, splitDishes, photoUrl, makeMap, inVietnam, readMapsLink, dropUnusedPhotos, findAddress } from './common.js';
 import { findMapsUrl } from './gmaps.js';
 import { districtAt } from './district.js';
 import { HCM, provinceAt } from './provinces.js';
@@ -77,9 +77,18 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     try {
       const found = await readMapsLink(url);
       if (mine !== request) return;
-      if (found.lat === undefined || !inVietnam(found.lat, found.lng)) return say('Không lấy được vị trí từ link, hãy kéo ghim.');
-      setPin([found.lat, found.lng]);
-      map.setView([found.lat, found.lng], 17);
+      if (found.address && !form.elements.address.value) form.elements.address.value = found.address;
+      let at = found.lat === undefined ? null : [found.lat, found.lng];
+      if (!at && found.address) {
+        say('Đang tìm địa chỉ trên bản đồ…');
+        const hit = await findAddress(found.address, () => mine !== request);
+        if (mine !== request) return;
+        // Quán đã có ghim nên bỏ qua kết quả chỉ ở mức khu vực.
+        if (hit && !hit.area) at = hit.at;
+      }
+      if (!at || !inVietnam(...at)) return say('Không lấy được vị trí từ link, hãy kéo ghim.');
+      setPin(at);
+      map.setView(at, 17);
       say('Đã dời ghim theo link, hãy kiểm tra lại.');
     } catch {
       if (mine === request) say('Chưa đọc được link, hãy kéo ghim.');
