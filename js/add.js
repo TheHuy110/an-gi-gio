@@ -1,4 +1,4 @@
-import { db, ensureUser, makeMap, getPosition, uploadPhotos, inVietnam, splitDishes, findAddress, addressAt } from './common.js';
+import { db, ensureUser, makeMap, getPosition, uploadPhotos, inVietnam, splitDishes, findAddress, addressAt, isAdmin, el, directionsUrl } from './common.js';
 import { findMapsUrl, isShortLink, parseMapsUrl, parseCoords } from './gmaps.js';
 import { guessDistrict, districtAt } from './district.js';
 import { HCM, provinceAt } from './provinces.js';
@@ -36,7 +36,46 @@ function setPin(latlng, from = 'user') {
   else pin = L.marker(latlng, { draggable: true }).addTo(map).on('dragend', () => { source = 'user'; fillDistrict(); });
   source = from;
   fillDistrict();
+  scheduleCheck();
 }
+
+// Cảnh báo quán có vẻ đã có, ngay khi đủ tên + ghim (trước khi chọn ảnh).
+const box = document.getElementById('duplicates');
+const dismissed = new Set(); // quán người dùng đã xác nhận là khác
+let gmapsId = '';
+let checkTimer = 0;
+let checkRun = 0;
+function scheduleCheck() {
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(checkDuplicates, 400);
+}
+// Trả về true nếu đang hiện cảnh báo.
+async function checkDuplicates() {
+  const current = ++checkRun;
+  const name = form.elements.name.value.trim();
+  const at = pin?.getLatLng();
+  let matches = [];
+  if (name && at && source !== 'area') {
+    const { data } = await db.rpc('find_duplicates', { p_name: name, p_lat: at.lat, p_lng: at.lng, p_gmaps_id: gmapsId || null });
+    if (current !== checkRun) return !box.hidden;
+    matches = (data || []).filter((m) => !dismissed.has(m.id));
+  }
+  box.hidden = !matches.length;
+  box.replaceChildren();
+  if (box.hidden) return false;
+  box.append(
+    el('p', { className: 'warn', textContent: '⚠️ Có phải quán này đã có rồi không?' }),
+    ...matches.map((m) => el('p', {},
+      el('strong', { textContent: m.name }),
+      ` · cách ${m.meters} m${m.status === 'pending' ? ' · đang chờ duyệt' : ''}${m.address ? ` · ${m.address}` : ''} · `,
+      el('a', { href: directionsUrl(m), target: '_blank', rel: 'noopener', textContent: 'Xem vị trí' }))),
+    el('div', { className: 'row' },
+      el('button', { type: 'button', textContent: 'Đúng rồi, hủy', onclick: () => { resetForm(); status.textContent = 'Đã hủy. Quán này đã có, bạn có thể bổ sung thông tin ở trang danh sách.'; } }),
+      el('button', { type: 'button', textContent: 'Không phải, tiếp tục', onclick: () => { matches.forEach((m) => dismissed.add(m.id)); box.hidden = true; } })),
+  );
+  return true;
+}
+form.elements.name.addEventListener('input', scheduleCheck);
 
 // Tự tìm địa chỉ trên bản đồ; không đè ghim đặt tay hoặc lấy từ tọa độ trong link.
 let search = 0;
@@ -66,6 +105,7 @@ async function readLink() {
   const current = ++request;
   const text = form.elements.gmaps.value.trim();
   const say = (msg) => { linkStatus.textContent = msg; };
+  gmapsId = '';
   if (!text) return say('');
   let url = findMapsUrl(text);
   if (!url) return say('Đây không phải link Google Maps.');
@@ -82,7 +122,9 @@ async function readLink() {
   }
   if (current !== request) return; // người dùng đã dán link khác
   const found = parseMapsUrl(url);
+  gmapsId = found.id || '';
   linkAddress = found.address || '';
+  scheduleCheck(); // tên có thể vừa được tự điền
   if (found.name) autofill('name', found.name);
   // Link mới không kèm địa chỉ thì bỏ địa chỉ đã tự điền từ link trước.
   if (linkAddress) autofill('address', linkAddress);
@@ -109,6 +151,23 @@ async function readLink() {
   say(`${done} Địa chỉ lấy từ OpenStreetMap, có thể chưa đúng.`);
 }
 form.elements.gmaps.addEventListener('input', readLink);
+function resetForm() {
+  form.reset();
+  pin?.remove();
+  pin = null;
+  auto.name = auto.address = auto.district = '';
+  linkStatus.textContent = linkAddress = gmapsId = '';
+  request++;
+  search++;
+  checkRun++;
+  clearTimeout(checkTimer);
+  dismissed.clear();
+  box.hidden = true;
+  source = '';
+  addressStatus.textContent = '';
+  coordsStatus.textContent = coordsHelp;
+  fillDistrict();
+}
 map.on('click', (e) => setPin(e.latlng));
 const coordsStatus = document.getElementById('coords-status');
 const coordsHelp = coordsStatus.textContent;
@@ -154,29 +213,32 @@ form.addEventListener('submit', async (event) => {
   button.disabled = true;
   status.textContent = 'Đang gửi…';
   try {
+    if (await checkDuplicates()) {
+      box.scrollIntoView({ block: 'center' });
+      return fail('Hãy trả lời câu hỏi về quán trùng ở trên.');
+    }
+    const admin = await isAdmin();
     const user = await ensureUser();
     const photos = await uploadPhotos(user.id, files);
     const dishPhotos = await uploadPhotos(user.id, dishFiles);
-    const { error } = await db.from('places').insert({
+    const row = {
       name: f.name.value.trim(), dishes: dishes.length ? dishes : null,
       dish_type: f.dish_type.value || null, district: f.district.value || null,
       ...(link && { gmaps_url: link }),
       address: f.address.value.trim() || null, lat: at.lat, lng: at.lng,
       open_time: f.open_time.value || null, close_time: f.close_time.value || null, photos, ...(dishPhotos.length && { dish_photos: dishPhotos }),
-    });
+      ...(gmapsId && { gmaps_id: gmapsId }),
+      ...(admin && { status: 'approved' }),
+    };
+    let { error } = await db.from('places').insert(row);
+    // Database chưa chạy schema.sql mới thì chưa có cột gmaps_id.
+    if (error?.code === 'PGRST204') {
+      delete row.gmaps_id;
+      ({ error } = await db.from('places').insert(row));
+    }
     if (error) throw error;
-    form.reset();
-    pin.remove();
-    pin = null;
-    request++;
-    auto.name = auto.address = auto.district = '';
-    linkStatus.textContent = linkAddress = '';
-    request++;
-    search++;
-    source = '';
-    addressStatus.textContent = '';
-    coordsStatus.textContent = coordsHelp;
-    status.textContent = '✅ Đã gửi! Quán sẽ hiện sau khi admin duyệt.';
+    resetForm();
+    status.textContent = admin ? '✅ Đã thêm quán, hiện ngay trên danh sách.' : '✅ Đã gửi! Quán sẽ hiện sau khi admin duyệt.';
   } catch (e) {
     status.textContent = `Gửi chưa được: ${e.message}`;
   } finally {

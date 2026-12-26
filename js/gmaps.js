@@ -45,6 +45,10 @@ export function parseMapsUrl(link) {
     result.approx = true;
   }
 
+  // Mã địa điểm của Google (dùng để phát hiện quán trùng).
+  const id = url.searchParams.get('ftid') || path.match(/!1s(0x[0-9a-f]+:0x[0-9a-f]+)/i)?.[1];
+  if (/^0x[0-9a-f]+:0x[0-9a-f]+$/i.test(id || '')) result.id = id.toLowerCase();
+
   const place = url.pathname.match(/\/place\/([^/@]+)/);
   const name = place ? decode(place[1]) : param && !PAIR.test(param) ? param : '';
   // Link chia sẻ từ điện thoại ghép "Tên quán, địa chỉ" vào cùng một đoạn.

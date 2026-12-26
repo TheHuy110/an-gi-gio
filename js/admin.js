@@ -19,10 +19,18 @@ async function remove(p) {
   await show();
 }
 
-const card = (p) => placeCard(p, [
+// Quán nghi trùng với quán chờ duyệt / bị từ chối.
+function matchList(matches) {
+  return matches.length ? el('div', {}, el('p', { className: 'warn', textContent: '⚠️ Nghi trùng với:' }),
+    ...matches.map((m) => el('p', {}, `${m.name} · cách ${m.meters} m${m.address ? ` · ${m.address}` : ''} · `,
+      el('a', { href: directionsUrl(m), target: '_blank', rel: 'noopener', textContent: 'Xem vị trí' })))) : null;
+}
+
+const card = (p, matches = []) => placeCard(p, [
+  matchList(matches),
   el('a', { href: directionsUrl(p), target: '_blank', rel: 'noopener', textContent: 'Xem vị trí' }),
   el('div', { className: 'row' },
-    p.status === 'pending' ? el('button', { type: 'button', textContent: 'Duyệt', onclick: () => act(db.from('places').update({ status: 'approved' }).eq('id', p.id)) }) : null,
+    p.status !== 'approved' ? el('button', { type: 'button', textContent: 'Duyệt', onclick: () => act(db.from('places').update({ status: 'approved' }).eq('id', p.id)) }) : null,
     el('button', { type: 'button', className: 'danger', textContent: 'Xóa', onclick: () => remove(p) })),
   editBox(p, { admin: true, onSaved: show }),
 ]);
@@ -72,9 +80,18 @@ async function show() {
   }
   const { data, error } = await db.from('places').select('*').order('created_at', { ascending: false });
   if (error) { $('status').textContent = error.message; return; }
-  for (const status of ['pending', 'approved']) {
-    const items = data.filter((p) => p.status === status);
-    $(status).replaceChildren(...(items.length ? items.map(card) : [el('p', { textContent: 'Trống.' })]));
+  // Quán bị từ chối: hiện đúng quán gốc. Quán chờ duyệt: tìm quán gần giống.
+  const matchesOf = async (p) => {
+    if (p.status === 'approved') return [];
+    const res = await db.rpc('find_duplicates', { p_name: p.name, p_lat: p.lat, p_lng: p.lng, p_gmaps_id: p.gmaps_id ?? null, p_skip: p.id });
+    const found = res.data || [];
+    const original = data.find((x) => x.id === p.duplicate_of);
+    if (!original || found.some((m) => m.id === original.id)) return found;
+    return [{ ...original, meters: Math.round(distanceKm([p.lat, p.lng], [original.lat, original.lng]) * 1000) }, ...found];
+  };
+  for (const status of ['pending', 'rejected', 'approved']) {
+    const items = await Promise.all(data.filter((p) => p.status === status).map(async (p) => card(p, await matchesOf(p))));
+    $(status).replaceChildren(...(items.length ? items : [el('p', { textContent: 'Trống.' })]));
   }
   const res = await db.from('suggestions').select('*').order('created_at');
   if (res.error) { $('status').textContent = res.error.message; return; }

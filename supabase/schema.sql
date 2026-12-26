@@ -35,7 +35,7 @@ $$ select exists (select 1 from public.admins where user_id = auth.uid()) $$;
 -- Chống spam: mỗi người tối đa 20 quán đang chờ duyệt.
 create or replace function public.pending_count() returns bigint
 language sql stable security definer set search_path = '' as
-$$ select count(*) from public.places where submitted_by = auth.uid() and status = 'pending' $$;
+$$ select count(*) from public.places where submitted_by = auth.uid() and status in ('pending', 'rejected') $$;
 
 -- Chỉ bắt buộc tên và vị trí; phần còn lại cộng đồng bổ sung dần.
 alter table public.places alter column dishes drop not null;
@@ -97,6 +97,78 @@ alter table public.suggestions add constraint suggestions_lat_check check (lat b
 alter table public.suggestions drop constraint if exists suggestions_lng_check;
 alter table public.suggestions add constraint suggestions_lng_check check (lng between 102 and 117.5);
 
+-- Chống trùng quán. 'rejected' = tự động từ chối, admin xem lại được.
+create extension if not exists pg_trgm with schema extensions;
+create extension if not exists unaccent with schema extensions;
+
+alter table public.places drop constraint if exists places_status_check;
+alter table public.places add constraint places_status_check check (status in ('pending', 'approved', 'rejected'));
+alter table public.places add column if not exists gmaps_id text check (gmaps_id ~ '^0x[0-9a-f]+:0x[0-9a-f]+$');
+alter table public.places add column if not exists duplicate_of uuid references public.places(id) on delete set null;
+
+-- Tên để so sánh: chữ thường, bỏ dấu câu và chữ "quán/tiệm/nhà hàng" ở đầu. Vẫn giữ dấu tiếng Việt.
+create or replace function public.name_key(name text) returns text
+language sql immutable set search_path = '' as
+$$ select regexp_replace(trim(regexp_replace(lower(normalize(name, NFC)), '[[:space:][:punct:]]+', ' ', 'g')), '^(quán|tiệm|nhà hàng) ', '') $$;
+
+-- certain = gần như chắc chắn trùng (được phép tự từ chối). Còn lại chỉ để hỏi người gửi / báo admin.
+create or replace function public.duplicate_matches(p_name text, p_lat double precision, p_lng double precision, p_gmaps_id text, p_skip uuid)
+returns table (id uuid, name text, address text, lat double precision, lng double precision, status text, meters int, certain boolean)
+language sql stable security definer set search_path = '' as
+$$
+  select m.id, m.name, m.address, m.lat, m.lng, m.status, round(m.d)::int,
+    coalesce((m.same_link and m.sim >= 0.6) or (m.same_name and m.d <= 30), false)
+  from (
+    select p.*,
+      12742000 * asin(sqrt(power(sin(radians(p.lat - p_lat) / 2), 2)
+        + cos(radians(p_lat)) * cos(radians(p.lat)) * power(sin(radians(p.lng - p_lng) / 2), 2))) as d,
+      public.name_key(p.name) = public.name_key(p_name) as same_name,
+      p.gmaps_id = p_gmaps_id as same_link,
+      extensions.similarity(extensions.unaccent(public.name_key(p.name)), extensions.unaccent(public.name_key(p_name))) as sim
+    from public.places p
+    where p.status <> 'rejected' and p.id is distinct from p_skip
+  ) m
+  where m.same_link or m.d <= 30 or (m.d <= 200 and (m.same_name or m.sim >= 0.4))
+  order by 8 desc, m.d
+  limit 5
+$$;
+
+-- Người thường chỉ thấy quán đã duyệt (không lộ quán đang chờ); admin thấy cả quán chờ.
+create or replace function public.find_duplicates(p_name text, p_lat double precision, p_lng double precision, p_gmaps_id text default null, p_skip uuid default null)
+returns table (id uuid, name text, address text, lat double precision, lng double precision, status text, meters int, certain boolean)
+language sql stable security definer set search_path = '' as
+$$ select * from public.duplicate_matches(p_name, p_lat, p_lng, p_gmaps_id, p_skip) m where m.status = 'approved' or public.is_admin() $$;
+
+-- Quán mới của người thường: chắc chắn trùng thì lặng lẽ chuyển sang 'rejected'.
+create or replace function public.screen_new_place() returns trigger
+language plpgsql security definer set search_path = '' as
+$$
+begin
+  if public.is_admin() then return new; end if;
+  new.status := 'pending';
+  new.duplicate_of := (select m.id from public.duplicate_matches(new.name, new.lat, new.lng, new.gmaps_id, new.id) m where m.certain limit 1);
+  if new.duplicate_of is not null then new.status := 'rejected'; end if;
+  return new;
+end
+$$;
+drop trigger if exists places_screen on public.places;
+create trigger places_screen before insert on public.places for each row execute function public.screen_new_place();
+
+-- Đổi link mà không kèm mã địa điểm mới thì mã cũ không còn đúng.
+create or replace function public.clear_gmaps_id() returns trigger
+language plpgsql set search_path = '' as
+$$
+begin
+  if new.gmaps_url is distinct from old.gmaps_url and new.gmaps_id is not distinct from old.gmaps_id then new.gmaps_id := null; end if;
+  return new;
+end
+$$;
+drop trigger if exists places_gmaps_id on public.places;
+create trigger places_gmaps_id before update on public.places for each row execute function public.clear_gmaps_id();
+
+revoke execute on function public.duplicate_matches(text, double precision, double precision, text, uuid) from public, anon, authenticated;
+grant execute on function public.find_duplicates(text, double precision, double precision, text, uuid) to anon, authenticated;
+
 -- Xóa view trước vì thêm cột vào places làm đổi thứ tự cột.
 drop view if exists public.places_with_rating;
 create view public.places_with_rating with (security_invoker = true) as
@@ -122,7 +194,8 @@ create policy places_read on public.places for select
 
 drop policy if exists places_add on public.places;
 create policy places_add on public.places for insert to authenticated
-  with check (submitted_by = auth.uid() and status = 'pending' and public.pending_count() < 20);
+  with check (submitted_by = auth.uid()
+    and (public.is_admin() or (status in ('pending', 'rejected') and public.pending_count() < 20)));
 
 drop policy if exists places_admin_update on public.places;
 create policy places_admin_update on public.places for update to authenticated
