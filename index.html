@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#140d0a">
   <title>Ăn Gì Giờ</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -64,8 +67,9 @@
       <div id="dialog-body"></div>
     </dialog>
   </main>
-  <footer><a href="admin.html">Quản trị</a></footer>
+  <footer><button id="install" type="button" hidden>📲 Cài ứng dụng</button> <a href="admin.html">Quản trị</a></footer>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/pwa.js"></script>
 </body>
 </html>

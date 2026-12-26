@@ -15,3 +15,4 @@ Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. All of
 - Unknown hours count as open but show `hoursWarning`; `provinceBounds` skips far islands so the map doesn't zoom out to sea.
 - Address searches keep the town and drop the postcode (`addressQueries`); address comes from the link; if it has none (desktop links), fill an editable guess from OSM reverse geocoding (`addressAt`), never over typed text. Area-only pins must be dragged before submit.
 - The 34-province system is hidden for now (`#system` hidden, default old 63). Visitors are asked for a province on open (once per tab). "Open now" re-filters with `render(false)` so the map stays put.
+- PWA: `sw.js` is network-first (no version bumps, no precache list); never cache Supabase, tiles or Nominatim. New pages need the manifest/icon links and `js/pwa.js`, which auto-reloads a resumed app unless a form or dialog is open.

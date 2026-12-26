@@ -88,3 +88,4 @@ details form input, details form select { width: 100%; min-width: 0; }
 .stars button { border: 0; background: none; padding: 0 2px; font-size: 1.4rem; color: var(--yellow); }
 form label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
 form .map { margin: 12px 0; }
+.update { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2000; white-space: nowrap; border-color: var(--yellow); box-shadow: 0 8px 28px #000c; }

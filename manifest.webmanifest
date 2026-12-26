@@ -1,0 +1,17 @@
+{
+  "name": "Ăn Gì Giờ",
+  "short_name": "Ăn Gì Giờ",
+  "description": "Lưu và gợi ý quán ăn ngon ở Việt Nam.",
+  "lang": "vi",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#140d0a",
+  "theme_color": "#140d0a",
+  "icons": [
+    { "src": "img/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
