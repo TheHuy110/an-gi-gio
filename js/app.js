@@ -82,7 +82,7 @@ function card(p) {
     el('div', { className: 'body' },
       el('h3', { textContent: p.name }),
       el('p', { className: 'meta' }, el('strong', { textContent: score(p) }), dist,
-        hasHours(p) && isOpenNow(p) ? el('span', { className: 'open', textContent: ' · Đang mở' }) : null),
+        hasHours(p) ? el('span', isOpenNow(p) ? { className: 'open', textContent: ' · Đang mở' } : { className: 'closed', textContent: ' · Đang đóng cửa' }) : null),
       hoursWarning(p),
       el('div', { className: 'row' },
         el('button', { type: 'button', textContent: 'Chi tiết', onclick: () => openDialog(p) }),
@@ -137,8 +137,7 @@ function select(p) {
 
 function pinIcon(p) {
   const [emoji, , g] = typeInfo(p.dish_type);
-  const status = !hasHours(p) ? 'unknown' : isOpenNow(p) ? 'on' : 'off';
-  return L.divIcon({ className: 'pin-wrap', html: el('div', { className: `pin ${g || ''} ${status}`, textContent: emoji }), iconSize: [38, 38], iconAnchor: [19, 19] });
+  return L.divIcon({ className: 'pin-wrap', html: el('div', { className: `pin ${g || ''}`, textContent: emoji }), iconSize: [38, 38], iconAnchor: [19, 19] });
 }
 
 // Ưu tiên khung các quán đang hiện; chưa có quán thì khung quận / tỉnh đang chọn.
