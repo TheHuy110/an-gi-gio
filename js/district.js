@@ -2,7 +2,7 @@
 import { DISTRICTS } from './config.js';
 import { WARDS } from './wards.js';
 import { SHAPES } from './boundaries.js';
-import { shapeAt } from './geo.js';
+import { boundsOf, shapeAt } from './geo.js';
 
 const key = (s) => s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[^a-z0-9]/g, '');
 const districts = new Map(DISTRICTS.map((d) => [key(d), d]));
@@ -11,6 +11,11 @@ const CITY = /[\s-]*((thành phố|tp\.?)\s*)?(hồ chí minh|hcm)(\s+\d+)?$/i;
 
 // Quận chứa tọa độ. Ngoài mọi quận thì trả về ''.
 export const districtAt = (lat, lng) => shapeAt(SHAPES, lat, lng);
+
+export function districtBounds(name) {
+  const shape = SHAPES.find(([n]) => n === name);
+  return shape ? boundsOf(shape[1].flatMap(([ring]) => ring)) : null;
+}
 
 export function guessDistrict(address) {
   const parts = address.normalize('NFC').split(',').map((s) => s.trim().replace(CITY, '')).filter(Boolean);

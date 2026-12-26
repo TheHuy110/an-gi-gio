@@ -7,3 +7,10 @@ export function shapeAt(shapes, lat, lng) {
   const hit = shapes.find(([, polygons]) => polygons.some((rings) => rings.reduce((inside, r) => inside !== crosses(r), false)));
   return hit ? hit[0] : '';
 }
+
+// Khung bao của các điểm [lng, lat], trả về theo dạng Leaflet [[nam, tây], [bắc, đông]].
+export function boundsOf(points) {
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  return [[Math.min(...ys), Math.min(...xs)], [Math.max(...ys), Math.max(...xs)]];
+}

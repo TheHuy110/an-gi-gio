@@ -1,5 +1,5 @@
 // Tỉnh thành suy ra từ ghim, không lưu trong database.
-import { shapeAt } from './geo.js';
+import { boundsOf, shapeAt } from './geo.js';
 import { SHAPES } from './province-shapes.js';
 
 // Tỉnh thành mới (34, từ 1/7/2025) → các tỉnh thành cũ (63) hợp thành.
@@ -46,6 +46,15 @@ export const PROVINCES = { new: sorted(Object.keys(MERGED)), old: sorted(Object.
 
 const toNew = Object.fromEntries(Object.entries(MERGED).flatMap(([name, olds]) => olds.map((o) => [o, name])));
 export const newProvince = (old) => toNew[old] || '';
+
+// Khung bản đồ [[nam, tây], [bắc, đông]] của một tỉnh. Bỏ các đảo nhỏ ở xa (Hoàng Sa, Trường Sa…) để không bị thu quá nhỏ.
+export function provinceBounds(name, system) {
+  const olds = system === 'new' ? MERGED[name] : [name];
+  const boxes = SHAPES.filter(([n]) => olds.includes(n)).flatMap(([, polygons]) => polygons.map(([ring]) => boundsOf(ring)));
+  const size = ([[s, w], [n, e]]) => (n - s) * (e - w);
+  const largest = Math.max(...boxes.map(size));
+  return boundsOf(boxes.filter((b) => size(b) >= largest * 0.05).flat().map(([lat, lng]) => [lng, lat]));
+}
 
 // Tên tỉnh cũ chứa tọa độ. Ranh giới đã giản lược nên quán sát biển có thể lọt ra ngoài: thử lệch khoảng 2 km.
 export function provinceAt(lat, lng) {

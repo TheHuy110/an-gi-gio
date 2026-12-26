@@ -89,8 +89,13 @@ export function hoursText(p) {
   return `${p.open_time.slice(0, 5)} – ${p.close_time.slice(0, 5)}`;
 }
 
+export const hasHours = (p) => Boolean(p.open_time && p.close_time);
+export const hoursWarning = (p) => (hasHours(p) ? null
+  : el('p', { className: 'warn', textContent: '⚠️ Chưa rõ giờ, hãy kiểm tra trước khi đi' }));
+
+// Chưa rõ giờ thì coi như đang mở (kèm cảnh báo hoursWarning).
 export function isOpenNow(p, date = new Date()) {
-  if (!p.open_time || !p.close_time) return false;
+  if (!hasHours(p)) return true;
   const now = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
   const open = p.open_time.slice(0, 5);
   const close = p.close_time.slice(0, 5);
@@ -137,7 +142,8 @@ export function placeCard(p, extra = [], { photos = true } = {}) {
     photos ? photoStrip(p.dish_photos, `Món ở ${p.name}`) : null,
     photos ? photoStrip(p.photos, `Menu ${p.name}`) : null,
     el('h3', { textContent: p.name }),
-    el('p', { className: 'meta', textContent: [p.dish_type, ...areaText(p), hoursText(p)].filter(Boolean).join(' · ') }),
+    el('p', { className: 'meta', textContent: [p.dish_type, ...areaText(p), hasHours(p) ? hoursText(p) : null].filter(Boolean).join(' · ') }),
+    hoursWarning(p),
     p.dishes?.length ? el('p', { textContent: p.dishes.join(', ') }) : null,
     p.address ? el('p', { className: 'meta', textContent: p.address }) : null,
     mapsUrl ? el('p', {}, el('a', { href: mapsUrl, target: '_blank', rel: 'noopener', textContent: 'Mở trong Google Maps' })) : null,

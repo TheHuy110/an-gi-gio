@@ -1,6 +1,7 @@
-import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, directionsUrl, photoUrl, photoStrip, isAdmin } from './common.js';
+import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, hasHours, hoursWarning, directionsUrl, photoUrl, photoStrip, isAdmin } from './common.js';
 import { editBox } from './edit.js';
-import { HCM, PROVINCES, newProvince, provinceAt } from './provinces.js';
+import { HCM, PROVINCES, newProvince, provinceAt, provinceBounds } from './provinces.js';
+import { districtBounds } from './district.js';
 import { DISH_TYPES, DISTRICTS, GROUPS, typeInfo } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -74,7 +75,8 @@ function card(p) {
     el('div', { className: 'body' },
       el('h3', { textContent: p.name }),
       el('p', { className: 'meta' }, el('strong', { textContent: score(p) }), dist,
-        isOpenNow(p) ? el('span', { className: 'open', textContent: ' · Đang mở' }) : null),
+        hasHours(p) && isOpenNow(p) ? el('span', { className: 'open', textContent: ' · Đang mở' }) : null),
+      hoursWarning(p),
       el('div', { className: 'row' },
         el('button', { type: 'button', textContent: 'Chi tiết', onclick: () => openDialog(p) }),
         el('button', { type: 'button', textContent: 'Menu', onclick: () => openDialog(p, true) }),
@@ -130,9 +132,15 @@ function pinIcon(p) {
   return L.divIcon({ className: 'pin-wrap', html: el('div', { className: `pin ${g || ''}`, textContent: emoji }), iconSize: [38, 38], iconAnchor: [19, 19] });
 }
 
+// Ưu tiên khung các quán đang hiện; chưa có quán thì khung quận / tỉnh đang chọn.
 function fitMap() {
   needFit = $('map-view').hidden;
-  if (!needFit && shown.length) map.fitBounds(shown.map((p) => [p.lat, p.lng]), { padding: [40, 40], maxZoom: 15 });
+  if (needFit) return;
+  const district = $('district').value;
+  const province = $('province').value;
+  const area = district ? districtBounds(district) : province && provinceBounds(province, $('system').value);
+  const bounds = shown.length ? shown.map((p) => [p.lat, p.lng]) : area;
+  if (bounds) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
 }
 
 function render(fit = true) {
@@ -143,13 +151,15 @@ function render(fit = true) {
   $('district').hidden = province !== HCM;
   if ($('district').hidden) $('district').value = '';
   const district = $('district').value;
-  shown = places.filter((p) =>
+  const matched = places.filter((p) =>
     (!group || typeInfo(p.dish_type)[2] === group) &&
     (!type || p.dish_type === type) &&
     (!province || (system === 'new' ? newProvince(p.province) : p.province) === province) &&
     (!district || (p.district === district && p.province === HCM)) &&
-    (!$('open').checked || isOpenNow(p)) &&
     (!q || plain(`${p.name} ${(p.dishes || []).join(' ')}`).includes(q)));
+
+  shown = $('open').checked ? matched.filter((p) => isOpenNow(p)) : matched;
+  const closed = matched.length - shown.length;
 
   const sort = $('sort').value;
   if (sort === 'rating') shown.sort((a, b) => b.rating - a.rating || b.rating_count - a.rating_count);
@@ -166,7 +176,8 @@ function render(fit = true) {
   if (here) L.circleMarker(here, { radius: 8 }).addTo(markers).bindPopup('Bạn đang ở đây');
   if (fit) fitMap();
   select(shown.find((p) => p.id === selected) || null);
-  $('status').textContent = shown.length ? `${shown.length} quán` : 'Chưa có quán nào phù hợp.';
+  const count = shown.length ? `${shown.length} quán` : closed ? 'Chưa có quán nào đang mở' : 'Chưa có quán nào phù hợp.';
+  $('status').textContent = closed ? `${count} · ẩn ${closed} quán đang đóng cửa` : count;
 }
 
 // Chọn nhóm lớn thì ô "Loại" chỉ còn các loại trong nhóm đó.
@@ -206,6 +217,25 @@ $('sort').addEventListener('change', async () => {
     try { here = await getPosition(); } catch (e) { alert(e.message); $('sort').value = 'new'; }
   }
   render();
+});
+// Chọn tỉnh theo vị trí (theo hệ 34/63 đang dùng) và đưa bản đồ về chỗ đang đứng.
+$('locate').addEventListener('click', async () => {
+  $('locate').disabled = true;
+  try {
+    const position = await getPosition();
+    const old = provinceAt(...position);
+    if (!old) throw new Error('Vị trí của bạn nằm ngoài Việt Nam.');
+    here = position;
+    $('province').value = $('system').value === 'new' ? newProvince(old) : old;
+    render(false);
+    needFit = false;
+    setView(false);
+    map.setView(here, 14);
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    $('locate').disabled = false;
+  }
 });
 $('surprise').addEventListener('click', () => {
   if (!shown.length) return;

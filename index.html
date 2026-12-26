@@ -19,7 +19,7 @@
       <input id="q" type="search" placeholder="Tìm món hoặc tên quán…" aria-label="Tìm món hoặc tên quán">
       <select id="type" aria-label="Loại"></select>
       <button id="surprise" type="button">🎲 Ăn gì giờ?</button>
-      <details class="more">
+      <details class="more" open>
         <summary>Bộ lọc</summary>
         <div class="filters">
           <select id="system" aria-label="Hệ tỉnh thành">
@@ -28,12 +28,13 @@
           </select>
           <select id="province" aria-label="Tỉnh thành"></select>
           <select id="district" aria-label="Quận" hidden></select>
+          <button id="locate" type="button">📍 Vị trí của tôi</button>
           <select id="sort" aria-label="Sắp xếp">
             <option value="new">Mới nhất</option>
             <option value="rating">Đánh giá cao</option>
             <option value="near">Gần tôi nhất</option>
           </select>
-          <label class="check"><input id="open" type="checkbox"> Đang mở cửa</label>
+          <label class="check"><input id="open" type="checkbox" checked> Đang mở cửa</label>
         </div>
       </details>
     </section>
