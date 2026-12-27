@@ -66,7 +66,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     if (!inCity) form.elements.district.value = '';
     else if (district) form.elements.district.value = district;
   };
-  const box = el('details', {}, el('summary', { textContent: 'Sửa thông tin' }), form);
+  const box = el('details', { className: 'edit' }, el('summary', { textContent: 'Sửa thông tin' }), form);
   box.addEventListener('toggle', () => {
     if (!box.open || map) return;
     map = makeMap(mapBox).setView([p.lat, p.lng], 17);

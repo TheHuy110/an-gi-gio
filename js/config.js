@@ -37,3 +37,10 @@ export const DISTRICTS = ['Quận 1', 'Quận 2', 'Quận 3', 'Quận 4', 'Quậ
   'Thủ Đức', 'Bình Chánh', 'Cần Giờ', 'Củ Chi', 'Hóc Môn', 'Nhà Bè'];
 
 export const CENTER = [10.7769, 106.7009];
+
+// Tiêu chí chấm điểm: người dùng chọn câu ví dụ, câu thứ 1..5 = 2, 4, 6, 8, 10 điểm.
+export const CRITERIA = {
+  taste: ['😋 Ngon', ['Dở, không ăn hết', 'Tạm, không muốn quay lại', 'Ổn, tiện thì ghé', 'Ngon, sẽ quay lại', 'Xuất sắc, phải rủ bạn đi ăn']],
+  price: ['💰 Rẻ (so với chất lượng và khẩu phần)', ['Chặt chém', 'Hơi mắc', 'Đúng giá', 'Rẻ hơn mong đợi', 'Rẻ bất ngờ, quá hời']],
+  space: ['🪴 Không gian', ['Bẩn, khó chịu', 'Hơi bừa, chật hoặc nóng', 'Bình thường, ngồi được', 'Sạch, thoải mái', 'Rất sạch và đẹp, muốn ngồi lâu']],
+};

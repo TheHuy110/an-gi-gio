@@ -1,0 +1,43 @@
+// Điểm quán: tóm tắt, chi tiết từng tiêu chí và form chấm bằng câu ví dụ.
+import { el } from './common.js';
+import { CRITERIA } from './config.js';
+
+export const score = (p) => {
+  if (!p.rating_count) return 'Chưa có đánh giá';
+  const few = p.rating_count < p.min_ratings;
+  return `★ ${p.rating.toFixed(1)}/10 (${few ? `${p.rating_count}/${p.min_ratings} lượt` : p.rating_count})`;
+};
+
+function summary(p) {
+  return el('div', {},
+    el('p', {}, el('strong', { textContent: score(p) })),
+    p.rating_count ? el('ul', { className: 'scores' }, ...Object.entries(CRITERIA).map(([key, [title]]) =>
+      el('li', {}, el('span', { textContent: title }), el('strong', { textContent: p[key].toFixed(1) })))) : null,
+    p.rating_count < p.min_ratings ? el('p', { className: 'warn', textContent: `Chưa đủ đánh giá để chính xác (${p.rating_count}/${p.min_ratings}). Ăn thử rồi chấm điểm nhé!` }) : null,
+    p.hidden ? el('p', { className: 'warn', textContent: 'Quán đang ẩn khỏi trang chính vì điểm dưới 5.' }) : null);
+}
+
+// mine: điểm trình duyệt này đã chấm (nếu có). onSave nhận { taste, price, space }.
+export function ratingBox(p, mine, onSave) {
+  const fields = Object.entries(CRITERIA).map(([key, [title, examples]]) =>
+    el('fieldset', {}, el('legend', { textContent: title }), ...examples.map((text, i) => {
+      const value = (i + 1) * 2;
+      return el('label', {}, el('input', { type: 'radio', name: key, value, required: true, checked: mine?.[key] === value }), `${text} (${value})`);
+    })));
+  const button = el('button', { type: 'submit', textContent: mine ? 'Cập nhật đánh giá' : 'Gửi đánh giá' });
+  const form = el('form', { className: 'rate' }, ...fields, button);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    await onSave(Object.fromEntries(Object.keys(CRITERIA).map((key) => [key, Number(form.elements[key].value)])));
+    button.disabled = false;
+  });
+  return el('div', {}, summary(p),
+    el('details', {}, el('summary', { textContent: mine ? '✏️ Sửa đánh giá của bạn' : '⭐ Chấm điểm quán này' }), form));
+}
+
+// Ô còn trống, để mời người vừa chấm điểm bổ sung.
+export const missingInfo = (p) => [
+  [p.dishes?.length, 'món'], [p.dish_type, 'loại'], [p.address, 'địa chỉ'], [p.open_time && p.close_time, 'giờ mở cửa'],
+  [p.dish_photos?.length, 'ảnh món'], [p.photos?.length, 'ảnh menu'],
+].filter(([has]) => !has).map(([, name]) => name);

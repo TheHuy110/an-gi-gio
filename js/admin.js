@@ -26,7 +26,9 @@ function matchList(matches) {
       el('a', { href: directionsUrl(m), target: '_blank', rel: 'noopener', textContent: 'Xem vị trí' })))) : null;
 }
 
+let hidden = new Set(); // quán bị ẩn vì điểm thấp
 const card = (p, matches = []) => placeCard(p, [
+  hidden.has(p.id) ? el('p', { className: 'warn', textContent: '🙈 Đang ẩn: điểm dưới 5.' }) : null,
   matchList(matches),
   el('a', { href: directionsUrl(p), target: '_blank', rel: 'noopener', textContent: 'Xem vị trí' }),
   el('div', { className: 'row' },
@@ -80,6 +82,8 @@ async function show() {
   }
   const { data, error } = await db.from('places').select('*').order('created_at', { ascending: false });
   if (error) { $('status').textContent = error.message; return; }
+  const low = await db.from('places_with_rating').select('id').eq('hidden', true);
+  hidden = new Set((low.data || []).map((p) => p.id));
   // Quán bị từ chối: hiện đúng quán gốc. Quán chờ duyệt: tìm quán gần giống.
   const matchesOf = async (p) => {
     if (p.status === 'approved') return [];

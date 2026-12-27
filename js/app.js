@@ -1,5 +1,6 @@
 import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, shareLink, hasHours, hoursWarning, directionsUrl, photoUrl, photoStrip, isAdmin } from './common.js';
 import { editBox } from './edit.js';
+import { score, ratingBox, missingInfo } from './rating.js';
 import { HCM, PROVINCES, newProvince, provinceAt, provinceBounds } from './provinces.js';
 import { districtAt, districtBounds } from './district.js';
 import { DISH_TYPES, DISTRICTS, GROUPS, TAGS, typeInfo, inGroup } from './config.js';
@@ -42,22 +43,37 @@ async function load() {
   admin = await isAdmin();
   const { data: auth } = await db.auth.getSession();
   if (auth.session) {
-    const res = await db.from('ratings').select('place_id, stars').eq('user_id', auth.session.user.id);
-    mine = new Map((res.data || []).map((r) => [r.place_id, r.stars]));
+    const res = await db.from('ratings').select('place_id, taste, price, space').eq('user_id', auth.session.user.id).not('taste', 'is', null);
+    mine = new Map((res.data || []).map((r) => [r.place_id, r]));
   }
 }
 
-async function rate(place, stars) {
+async function rate(place, scores) {
   try {
     const user = await ensureUser();
-    const { error } = await db.from('ratings').upsert({ place_id: place.id, user_id: user.id, stars });
+    const { error } = await db.from('ratings').upsert({ place_id: place.id, user_id: user.id, ...scores });
     if (error) throw error;
     await load();
     render(false);
-    if (inDialog) openDialog(places.find((p) => p.id === inDialog.id), inDialog.menu);
+    if (!inDialog) return;
+    const p = places.find((x) => x.id === place.id);
+    openDialog(p, inDialog.menu);
+    thank(p);
   } catch (e) {
     alert(`Chưa lưu được đánh giá: ${e.message}`);
   }
+}
+
+// Chấm xong thì mời bổ sung ô còn trống (không bắt buộc).
+function thank(p) {
+  const missing = missingInfo(p);
+  const note = el('p', { className: 'warn', role: 'status', textContent: missing.length
+    ? `✅ Cảm ơn bạn! Quán còn thiếu: ${missing.join(', ')}. Nếu biết, bạn bổ sung giúp ở "Sửa thông tin" nhé.`
+    : '✅ Cảm ơn bạn đã đánh giá!' });
+  const box = $('dialog-body').querySelector('.edit');
+  box.before(note);
+  if (missing.length) box.open = true;
+  note.scrollIntoView({ block: 'nearest' });
 }
 
 // Ảnh đại diện: ảnh món thật; chưa có mới dùng ảnh theo loại; thiếu cả file thì chỉ hiện emoji.
@@ -72,7 +88,6 @@ const directions = (p) => el('a', { className: 'btn', href: directionsUrl(p), ta
 const siteUrl = () => new URL('./', location.href).href;
 // ?quan=id mở quán để xem; ?place=id (cảnh báo trùng) mở thẳng phần sửa.
 const shareButton = (p, text) => el('button', { type: 'button', textContent: text, ariaLabel: `Chia sẻ ${p.name}`, onclick: () => shareLink(`${siteUrl()}?quan=${p.id}`, p.name) });
-const score = (p) => (p.rating_count ? `★ ${p.rating.toFixed(1)} (${p.rating_count})` : 'Chưa có đánh giá');
 
 // Thẻ gọn: ảnh, tên, điểm, trạng thái. Thông tin còn lại nằm trong "Chi tiết" / "Menu".
 function card(p) {
@@ -101,14 +116,9 @@ function openDialog(p, menu = false) {
         el('img', { className: 'menu-photo', src: photoUrl(path), alt: `Ảnh ${p.name}` }))),
       p.photos.length ? null : el('p', { className: 'meta', textContent: 'Chưa có ảnh menu. Bạn có thể thêm trong "Chi tiết".' }));
   } else {
-    const my = mine.get(p.id) || 0;
-    const stars = el('div', { className: 'stars' }, ...[1, 2, 3, 4, 5].map((n) => el('button', {
-      type: 'button', textContent: n <= my ? '★' : '☆', ariaLabel: `${n} sao`, onclick: () => rate(p, n),
-    })));
     content = placeCard(p, [
       photoStrip(p.dish_photos, `Món ở ${p.name}`),
-      el('p', {}, el('strong', { textContent: score(p) })),
-      el('div', { className: 'row' }, el('span', { textContent: 'Bạn chấm:' }), stars),
+      ratingBox(p, mine.get(p.id), (scores) => rate(p, scores)),
       el('div', { className: 'row' }, directions(p), shareButton(p, '🔗 Chia sẻ quán')),
       editBox(p, { admin, onSaved: saved }),
     ], { photos: false });
@@ -164,6 +174,7 @@ function render(fit = true) {
   // Cùng nhóm tag: khớp một là được. Khác nhóm: phải khớp cả.
   const wanted = Object.values(TAGS).map((list) => list.filter((t) => tags.includes(t))).filter((list) => list.length);
   const matched = places.filter((p) =>
+    !p.hidden &&
     wanted.every((list) => list.some((t) => p.tags?.includes(t))) &&
     (!group || inGroup(p, group)) &&
     (!type || p.dish_type === type) &&
@@ -175,7 +186,7 @@ function render(fit = true) {
   const closed = matched.length - shown.length;
 
   const sort = $('sort').value;
-  if (sort === 'rating') shown.sort((a, b) => b.rating - a.rating || b.rating_count - a.rating_count);
+  if (sort === 'rating') shown.sort((a, b) => (b.rating_count >= b.min_ratings) - (a.rating_count >= a.min_ratings) || b.rating - a.rating || b.rating_count - a.rating_count);
   else if (sort === 'near' && here) shown.sort((a, b) => distanceKm(here, [a.lat, a.lng]) - distanceKm(here, [b.lat, b.lng]));
   else shown.sort((a, b) => b.created_at.localeCompare(a.created_at));
 
@@ -328,7 +339,7 @@ function openTarget() {
   if (!p) return;
   history.replaceState(null, '', location.pathname);
   openDialog(p);
-  const box = $('dialog-body').querySelector('details');
+  const box = $('dialog-body').querySelector('.edit');
   box.open = true;
   box.scrollIntoView();
 }

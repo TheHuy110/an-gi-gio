@@ -208,15 +208,42 @@ create trigger places_gmaps_id before update on public.places for each row execu
 revoke execute on function public.duplicate_matches(text, double precision, double precision, text, uuid) from public, anon, authenticated;
 grant execute on function public.find_duplicates(text, double precision, double precision, text, uuid) to anon, authenticated;
 
+-- Chấm điểm 3 tiêu chí (mỗi mức là một câu ví dụ trong js/config.js). Cột stars cũ giữ lại, không tính nữa.
+alter table public.ratings alter column stars drop not null;
+alter table public.ratings add column if not exists taste smallint;
+alter table public.ratings add column if not exists price smallint;
+alter table public.ratings add column if not exists space smallint;
+alter table public.ratings drop constraint if exists ratings_scores_check;
+alter table public.ratings add constraint ratings_scores_check check (
+  num_nulls(taste, price, space) in (0, 3)
+  and taste in (2, 4, 6, 8, 10) and price in (2, 4, 6, 8, 10) and space in (2, 4, 6, 8, 10));
+
 -- Xóa view trước vì thêm cột vào places làm đổi thứ tự cột.
 drop view if exists public.places_with_rating;
 create view public.places_with_rating with (security_invoker = true) as
+with setting as (select 5 as min_ratings), -- đủ số lượt này thì điểm mới đáng tin
+scores as (
+  select r.place_id, count(*)::int as n,
+         -- Đủ lượt thì bỏ 1 điểm cao nhất và 1 điểm thấp nhất của từng tiêu chí.
+         case when count(*) >= s.min_ratings then (sum(taste) - max(taste) - min(taste))::numeric / (count(*) - 2) else avg(taste) end as taste,
+         case when count(*) >= s.min_ratings then (sum(price) - max(price) - min(price))::numeric / (count(*) - 2) else avg(price) end as price,
+         case when count(*) >= s.min_ratings then (sum(space) - max(space) - min(space))::numeric / (count(*) - 2) else avg(space) end as space
+  from public.ratings r cross join setting s
+  where r.taste is not null
+  group by r.place_id, s.min_ratings
+)
 select p.*,
-       coalesce(round(avg(r.stars), 1), 0)::float as rating,
-       count(r.stars)::int as rating_count
+       coalesce(round((c.taste + c.price + c.space) / 3, 1), 0)::float as rating,
+       coalesce(c.n, 0) as rating_count,
+       coalesce(round(c.taste, 1), 0)::float as taste,
+       coalesce(round(c.price, 1), 0)::float as price,
+       coalesce(round(c.space, 1), 0)::float as space,
+       s.min_ratings,
+       -- Đủ lượt mà điểm dưới 5 thì ẩn khỏi trang chính (không xóa).
+       coalesce(c.n >= s.min_ratings and round((c.taste + c.price + c.space) / 3, 1) < 5, false) as hidden
 from public.places p
-left join public.ratings r on r.place_id = p.id
-group by p.id;
+cross join setting s
+left join scores c on c.place_id = p.id;
 
 alter table public.admins enable row level security;
 alter table public.places enable row level security;
@@ -249,11 +276,12 @@ create policy ratings_read on public.ratings for select using (true);
 
 drop policy if exists ratings_add on public.ratings;
 create policy ratings_add on public.ratings for insert to authenticated
-  with check (user_id = auth.uid() and exists (select 1 from public.places p where p.id = place_id and p.status = 'approved'));
+  with check (user_id = auth.uid() and taste is not null
+    and exists (select 1 from public.places p where p.id = place_id and p.status = 'approved'));
 
 drop policy if exists ratings_change on public.ratings;
 create policy ratings_change on public.ratings for update to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid()
+  using (user_id = auth.uid()) with check (user_id = auth.uid() and taste is not null
     and exists (select 1 from public.places p where p.id = place_id and p.status = 'approved'));
 
 drop policy if exists ratings_remove on public.ratings;
