@@ -2,6 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { SUPABASE_URL, SUPABASE_KEY, CENTER, tagText } from './config.js';
 import { isShortLink, parseMapsUrl, addressQueries, formatOsmAddress } from './gmaps.js';
 import { HCM, provinceAt } from './provinces.js';
+import { addBasemap } from './basemap.js';
 
 export const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -136,11 +137,8 @@ export function distanceKm(a, b) {
 }
 
 export function makeMap(id) {
-  const map = L.map(id).setView(CENTER, 12);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-  }).addTo(map);
+  const map = L.map(id, { maxZoom: 19 }).setView(CENTER, 12);
+  addBasemap(map);
   return map;
 }
 
