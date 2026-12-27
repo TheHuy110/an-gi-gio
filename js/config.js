@@ -45,5 +45,5 @@ export const CRITERIA = {
   price: ['💰 Rẻ (so với chất lượng và khẩu phần)', ['Quá đắt, không đáng một xu', 'Chặt chém', 'Mắc, phải đắn đo', 'Hơi mắc', 'Nhỉnh hơn giá chung một chút',
     'Đúng giá', 'Khá hời', 'Rẻ hơn mong đợi', 'Rất rẻ so với chất lượng', 'Rẻ bất ngờ, quá hời']],
   space: ['🪴 Không gian', ['Rất bẩn, không dám ngồi', 'Bẩn, khó chịu', 'Khá bừa, ngồi không thoải mái', 'Hơi bừa, chật hoặc nóng', 'Tạm được, còn hơi bất tiện',
-    'Bình thường, ngồi được', 'Gọn gàng, khá dễ chịu', 'Sạch, thoải mái', 'Sạch đẹp, thoáng mát', 'Rất sạch và đẹp, muốn ngồi lâu']],
+    'Bình thường, ngồi được', 'Gọn gàng, khá dễ chịu', 'Sạch, mát, thoải mái', 'Không gian thoáng đãng, trang trí đẹp, dễ sống ảo', 'Rất sạch và đẹp, muốn ngồi lâu, decor theo mùa']],
 };
