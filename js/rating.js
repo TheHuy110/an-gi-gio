@@ -19,15 +19,32 @@ function summary(p) {
 
 // mine: điểm trình duyệt này đã chấm (nếu có). onSave nhận { taste, price, space }.
 export function ratingBox(p, mine, onSave) {
-  const fields = Object.entries(CRITERIA).map(([key, [title, examples]]) =>
-    el('fieldset', {}, el('legend', { textContent: title }), ...examples.map((text, i) => {
-      const value = (i + 1) * 2;
-      return el('label', {}, el('input', { type: 'radio', name: key, value, required: true, checked: mine?.[key] === value }), `${text} (${value})`);
-    })));
+  // Thanh chưa chạm vào thì chưa tính, để không ai vô tình gửi điểm ở giữa.
+  const touched = new Set();
+  const fields = Object.entries(CRITERIA).map(([key, [title, examples]]) => {
+    const input = el('input', { type: 'range', name: key, min: 1, max: 10, step: 1, ariaLabel: title });
+    input.value = mine?.[key] ?? 5;
+    const text = el('output', {});
+    const show = () => {
+      text.textContent = touched.has(key) ? `${examples[input.value - 1]} (${input.value})` : 'Kéo để chấm';
+      input.setAttribute('aria-valuetext', text.textContent);
+    };
+    const touch = () => { touched.add(key); error.textContent = ''; show(); };
+    input.addEventListener('input', touch);
+    input.addEventListener('click', touch); // chạm đúng nấc đang đứng vẫn tính
+    if (mine?.[key]) touched.add(key);
+    show();
+    return el('fieldset', {}, el('legend', { textContent: title }), input, text);
+  });
+  const error = el('p', { className: 'warn' });
   const button = el('button', { type: 'submit', textContent: mine ? 'Cập nhật đánh giá' : 'Gửi đánh giá' });
-  const form = el('form', { className: 'rate' }, ...fields, button);
+  const form = el('form', { className: 'rate' }, ...fields, error, button);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (touched.size < fields.length) {
+      error.textContent = 'Kéo đủ cả 3 thanh rồi gửi nhé.';
+      return;
+    }
     button.disabled = true;
     await onSave(Object.fromEntries(Object.keys(CRITERIA).map((key) => [key, Number(form.elements[key].value)])));
     button.disabled = false;

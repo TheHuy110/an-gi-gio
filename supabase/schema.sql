@@ -216,7 +216,7 @@ alter table public.ratings add column if not exists space smallint;
 alter table public.ratings drop constraint if exists ratings_scores_check;
 alter table public.ratings add constraint ratings_scores_check check (
   num_nulls(taste, price, space) in (0, 3)
-  and taste in (2, 4, 6, 8, 10) and price in (2, 4, 6, 8, 10) and space in (2, 4, 6, 8, 10));
+  and taste between 1 and 10 and price between 1 and 10 and space between 1 and 10);
 
 -- Xóa view trước vì thêm cột vào places làm đổi thứ tự cột.
 drop view if exists public.places_with_rating;

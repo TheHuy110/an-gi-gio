@@ -38,9 +38,12 @@ export const DISTRICTS = ['Quận 1', 'Quận 2', 'Quận 3', 'Quận 4', 'Quậ
 
 export const CENTER = [10.7769, 106.7009];
 
-// Tiêu chí chấm điểm: người dùng chọn câu ví dụ, câu thứ 1..5 = 2, 4, 6, 8, 10 điểm.
+// Tiêu chí chấm điểm: kéo thanh trượt 1..10, mỗi nấc một câu ví dụ (câu thứ n = n điểm).
 export const CRITERIA = {
-  taste: ['😋 Ngon', ['Dở, không ăn hết', 'Tạm, không muốn quay lại', 'Ổn, tiện thì ghé', 'Ngon, sẽ quay lại', 'Xuất sắc, phải rủ bạn đi ăn']],
-  price: ['💰 Rẻ (so với chất lượng và khẩu phần)', ['Chặt chém', 'Hơi mắc', 'Đúng giá', 'Rẻ hơn mong đợi', 'Rẻ bất ngờ, quá hời']],
-  space: ['🪴 Không gian', ['Bẩn, khó chịu', 'Hơi bừa, chật hoặc nóng', 'Bình thường, ngồi được', 'Sạch, thoải mái', 'Rất sạch và đẹp, muốn ngồi lâu']],
+  taste: ['😋 Ngon', ['Không nuốt nổi', 'Dở, không ăn hết', 'Hơi dở, ráng ăn cho xong', 'Tạm, không muốn quay lại', 'Bình thường, không có gì đặc biệt',
+    'Ổn, tiện thì ghé', 'Khá ngon, có dịp sẽ ghé lại', 'Ngon, sẽ quay lại', 'Rất ngon, muốn ghé thường xuyên', 'Xuất sắc, phải rủ bạn đi ăn']],
+  price: ['💰 Rẻ (so với chất lượng và khẩu phần)', ['Quá đắt, không đáng một xu', 'Chặt chém', 'Mắc, phải đắn đo', 'Hơi mắc', 'Nhỉnh hơn giá chung một chút',
+    'Đúng giá', 'Khá hời', 'Rẻ hơn mong đợi', 'Rất rẻ so với chất lượng', 'Rẻ bất ngờ, quá hời']],
+  space: ['🪴 Không gian', ['Rất bẩn, không dám ngồi', 'Bẩn, khó chịu', 'Khá bừa, ngồi không thoải mái', 'Hơi bừa, chật hoặc nóng', 'Tạm được, còn hơi bất tiện',
+    'Bình thường, ngồi được', 'Gọn gàng, khá dễ chịu', 'Sạch, thoải mái', 'Sạch đẹp, thoáng mát', 'Rất sạch và đẹp, muốn ngồi lâu']],
 };
