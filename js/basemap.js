@@ -6,7 +6,7 @@ const LIBS = [
   'https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js',
   'https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js',
 ];
-const TIMEOUT = 8000;
+const TIMEOUT = 4500;
 
 const param = new URLSearchParams(location.search).get('map');
 if (param === 'vector' || param === 'osm') localStorage.setItem('map-test', param);
