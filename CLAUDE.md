@@ -19,4 +19,4 @@ Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. All of
 - PWA: `sw.js` is network-first (no version bumps, no precache list); never cache Supabase, tiles or Nominatim. New pages need the manifest/icon links and `js/pwa.js`, which compares file contents (not ETags) and reloads a resumed app; with a form or dialog open it does nothing (no update prompt: rejected).
 - Ratings: `taste`/`price`/`space` 1..10 on sliders, one sentence per step (`CRITERIA`); untouched slider can't submit. Threshold, per-criterion high/low trim and `hidden` (<5.0, never deleted) live only in the `places_with_rating` view; legacy `stars` is unused.
 - Share links use `?quan=<id>` (view a place); `?place=<id>` is the duplicate warning's edit link. The site QR is `img/qr.png`.
-- Basemap is OSM raster; the OpenFreeMap vector version (js/basemap.js) is opt-in via `?map=vector` while being tested, falling back to OSM on weak network/device, error or 4.5s timeout.
+- Basemap (js/basemap.js): OpenFreeMap vector without POI icons by default, no switch button (rejected); OSM raster on weak network/device, error or 4.5s timeout (`?map=osm` forces it).

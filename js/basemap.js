@@ -1,5 +1,5 @@
-// Nền bản đồ. Mặc định là ảnh OpenStreetMap. Bản vector (OpenFreeMap, ẩn icon) đang thử nghiệm:
-// mở trang với ?map=vector để bật, ?map=osm để tắt. Mạng yếu, máy yếu hoặc tải lỗi thì quay về OSM.
+// Nền bản đồ: vector OpenFreeMap (ẩn icon). Mạng yếu, máy yếu hoặc tải lỗi/chậm thì dùng ảnh OpenStreetMap.
+// Mở trang với ?map=osm để ép dùng bản thường khi cần kiểm tra.
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const HIDDEN = ['poi', 'housenumber', 'mountain_peak', 'aerodrome_label'];
 const LIBS = [
@@ -8,9 +8,7 @@ const LIBS = [
 ];
 const TIMEOUT = 4500;
 
-const param = new URLSearchParams(location.search).get('map');
-if (param === 'vector' || param === 'osm') localStorage.setItem('map-test', param);
-const testing = param === 'vector' || localStorage.getItem('map-test') !== null;
+const forceOsm = new URLSearchParams(location.search).get('map') === 'osm';
 
 const osmLayer = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
@@ -52,55 +50,22 @@ async function vectorLayer(map, isStale, onAdd) {
   await new Promise((resolve) => layer.getMaplibreMap().once('load', resolve));
 }
 
-export function addBasemap(map) {
-  if (!testing) return void osmLayer().addTo(map);
+export async function addBasemap(map) {
+  if (forceOsm || weakDevice()) return void osmLayer().addTo(map);
 
-  let current = null;
-  let turn = 0; // bỏ qua kết quả của lần chọn cũ
-  let button;
-
-  const drop = () => { if (current) map.removeLayer(current); current = null; };
-  const useOsm = (note = '') => {
-    turn += 1;
-    drop();
-    current = osmLayer().addTo(map);
-    button.textContent = `Bản đồ: thường${note}`;
-  };
-  const useVector = async () => {
-    const mine = ++turn;
-    drop();
-    button.textContent = 'Đang tải bản đồ mới…';
-    const started = performance.now();
-    let timer;
-    try {
-      await Promise.race([
-        vectorLayer(map, () => mine !== turn, (layer) => { current = layer; }),
-        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), TIMEOUT); }),
-      ]);
-      if (mine === turn) button.textContent = `Bản đồ: mới (${((performance.now() - started) / 1000).toFixed(1)}s)`;
-    } catch {
-      if (mine === turn) useOsm(' (bản mới tải chậm/lỗi)');
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-
-  const control = L.control({ position: 'topright' });
-  control.onAdd = () => {
-    button = L.DomUtil.create('button', 'leaflet-bar');
-    button.type = 'button';
-    button.style.cssText = 'padding:6px 10px;background:#fff;color:#222;font:13px sans-serif;cursor:pointer';
-    L.DomEvent.disableClickPropagation(button);
-    button.onclick = () => {
-      const next = current?.getMaplibreMap || button.textContent.startsWith('Đang tải') ? 'osm' : 'vector';
-      localStorage.setItem('map-test', next);
-      if (next === 'osm') useOsm(); else useVector();
-    };
-    return button;
-  };
-  control.addTo(map);
-
-  if (localStorage.getItem('map-test') === 'osm') useOsm();
-  else if (weakDevice()) useOsm(' (mạng/máy yếu)');
-  else useVector();
+  let layer = null;
+  let gaveUp = false; // đã bỏ bản vector thì không gắn nó vào nữa
+  let timer;
+  try {
+    await Promise.race([
+      vectorLayer(map, () => gaveUp, (added) => { layer = added; }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), TIMEOUT); }),
+    ]);
+  } catch {
+    gaveUp = true;
+    if (layer) map.removeLayer(layer);
+    osmLayer().addTo(map);
+  } finally {
+    clearTimeout(timer);
+  }
 }
