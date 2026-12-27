@@ -22,8 +22,9 @@
   <main>
     <nav id="groups" class="groups" aria-label="Nhóm"></nav>
     <section class="filters">
-      <input id="q" type="search" placeholder="Tìm món hoặc tên quán…" aria-label="Tìm món hoặc tên quán">
-      <select id="type" aria-label="Loại"></select>
+      <select id="province" aria-label="Tỉnh thành"></select>
+      <select id="district" aria-label="Quận" hidden></select>
+      <button id="locate" type="button">📍 Vị trí của tôi</button>
       <button id="surprise" type="button">🎲 Ăn gì giờ?</button>
       <details class="more" open>
         <summary>Bộ lọc</summary>
@@ -33,9 +34,8 @@
             <option value="new">34 tỉnh thành (mới)</option>
             <option value="old" selected>63 tỉnh thành (cũ)</option>
           </select>
-          <select id="province" aria-label="Tỉnh thành"></select>
-          <select id="district" aria-label="Quận" hidden></select>
-          <button id="locate" type="button">📍 Vị trí của tôi</button>
+          <input id="q" type="search" placeholder="Tìm món hoặc tên quán…" aria-label="Tìm món hoặc tên quán">
+          <select id="type" aria-label="Loại"></select>
           <select id="group" aria-label="Nhóm lớn">
             <option value="">Tất cả: Ăn, Uống, Chơi</option>
             <option value="an">Ăn</option>
