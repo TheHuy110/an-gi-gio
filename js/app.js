@@ -185,9 +185,9 @@ function render(fit = true) {
   shown = $('open').checked ? matched.filter((p) => isOpenNow(p)) : matched;
   const closed = matched.length - shown.length;
 
-  const sort = $('sort').value;
-  if (sort === 'rating') shown.sort((a, b) => (b.rating_count >= b.min_ratings) - (a.rating_count >= a.min_ratings) || b.rating - a.rating || b.rating_count - a.rating_count);
-  else if (sort === 'near' && here) shown.sort((a, b) => distanceKm(here, [a.lat, a.lng]) - distanceKm(here, [b.lat, b.lng]));
+  // Xếp theo đánh giá chỉ áp dụng ở danh sách; còn lại: gần trước nếu biết vị trí, không thì mới trước.
+  if ($('best').checked && !$('list').hidden) shown.sort((a, b) => (b.rating_count >= b.min_ratings) - (a.rating_count >= a.min_ratings) || b.rating - a.rating || b.rating_count - a.rating_count);
+  else if (here) shown.sort((a, b) => distanceKm(here, [a.lat, a.lng]) - distanceKm(here, [b.lat, b.lng]));
   else shown.sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   cards.clear();
@@ -207,19 +207,29 @@ function render(fit = true) {
 // Chọn nhóm lớn thì ô "Loại" chỉ còn các loại trong nhóm đó.
 function setGroup(value) {
   group = value;
+  $('group').value = value;
   const types = DISH_TYPES.filter((t) => !group || typeInfo(t)[2] === group);
   $('type').replaceChildren();
   fill($('type'), 'Tất cả loại', types);
   $('type').hidden = types.length < 2;
   for (const button of $('groups').children) button.ariaPressed = String(button.value === group);
 }
+// Hàng nút trên cùng và ô chọn trong Bộ lọc dùng chung hàm này nên luôn khớp nhau.
+function chooseGroup(value) {
+  setGroup(value);
+  tagFilter.set([]);
+  render();
+}
+$('group').addEventListener('change', () => chooseGroup($('group').value));
 $('groups').append(...Object.entries({ '': '🔥 Tất cả', ...GROUPS }).map(([value, text]) => el('button', {
-  type: 'button', value, textContent: text, className: value, onclick: () => { setGroup(value); tagFilter.set([]); render(); },
+  type: 'button', value, textContent: text, className: value, onclick: () => chooseGroup(value),
 })));
 setGroup('');
 
 function setView(list) {
   $('list').hidden = !list;
+  $('best-label').hidden = !list;
+  if ($('best').checked) render(false); // thứ tự khác nhau giữa bản đồ và danh sách
   $('map-view').hidden = list;
   $('view-list').ariaPressed = String(list);
   $('view-map').ariaPressed = String(!list);
@@ -241,12 +251,7 @@ for (const id of ['q', 'type', 'province', 'district']) $(id).addEventListener('
 // Bật/tắt "Đang mở cửa" chỉ lọc lại quán, giữ nguyên chỗ đang xem trên bản đồ.
 $('open').addEventListener('input', () => render(false));
 for (const id of ['province', 'district']) $(id).addEventListener('input', remember);
-$('sort').addEventListener('change', async () => {
-  if ($('sort').value === 'near' && !here) {
-    try { here = await getPosition(); } catch (e) { alert(e.message); $('sort').value = 'new'; }
-  }
-  render();
-});
+$('best').addEventListener('change', () => render(false));
 // Chọn tỉnh (và quận, nếu ở TP.HCM cũ) theo vị trí, xếp quán gần trước và đưa bản đồ về chỗ đang đứng.
 async function locate(button) {
   button.disabled = true;
@@ -260,7 +265,6 @@ async function locate(button) {
     // Quận chưa có quán nào thì để "Tất cả quận" cho khỏi trống trơn.
     const district = old === HCM ? districtAt(...position) : '';
     $('district').value = places.some((p) => p.province === HCM && p.district === district) ? district : '';
-    $('sort').value = 'near';
     remember();
     render(false);
     needFit = false;

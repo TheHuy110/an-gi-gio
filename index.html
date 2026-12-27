@@ -36,12 +36,14 @@
           <select id="province" aria-label="Tỉnh thành"></select>
           <select id="district" aria-label="Quận" hidden></select>
           <button id="locate" type="button">📍 Vị trí của tôi</button>
-          <select id="sort" aria-label="Sắp xếp">
-            <option value="new">Mới nhất</option>
-            <option value="rating">Đánh giá cao</option>
-            <option value="near">Gần tôi nhất</option>
+          <select id="group" aria-label="Nhóm lớn">
+            <option value="">Tất cả: Ăn, Uống, Chơi</option>
+            <option value="an">Ăn</option>
+            <option value="uong">Uống</option>
+            <option value="choi">Chơi</option>
           </select>
           <label class="check"><input id="open" type="checkbox"> Đang mở cửa</label>
+          <label id="best-label" class="check" hidden><input id="best" type="checkbox"> ⭐ Đánh giá cao</label>
           <details class="tag-more">
             <summary>🏷️ Tag</summary>
             <button id="clear-tags" type="button" disabled>✕ Xóa hết tag</button>
