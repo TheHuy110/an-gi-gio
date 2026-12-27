@@ -101,7 +101,12 @@ $$ select case
 end $$;
 create or replace function pg_temp.type_tag(t text) returns text language sql immutable as
 $$ select case t when 'Món Nhật' then 'Nhật' when 'Món Hàn' then 'Hàn' when 'Món Âu' then 'Âu'
-  when 'Nướng' then 'Nướng' when 'Hải sản / Ốc' then 'Hải sản' end $$;
+  when 'Nướng' then 'Nướng/Rán' when 'Hải sản / Ốc' then 'Hải sản' end $$;
+-- Gỡ ràng buộc tag trước khi đổi dữ liệu (thêm lại ở dưới).
+alter table public.places drop constraint if exists places_tags_list;
+alter table public.suggestions drop constraint if exists suggestions_tags_list;
+update public.places set tags = array_replace(tags, 'Nướng', 'Nướng/Rán') where 'Nướng' = any(tags);
+update public.suggestions set tags = array_replace(tags, 'Nướng', 'Nướng/Rán') where 'Nướng' = any(tags);
 update public.places set tags = array_append(tags, pg_temp.type_tag(dish_type))
   where pg_temp.type_tag(dish_type) is not null and not tags @> array[pg_temp.type_tag(dish_type)];
 update public.places set dish_type = pg_temp.new_type(dish_type) where dish_type is distinct from pg_temp.new_type(dish_type);
@@ -119,12 +124,10 @@ alter table public.suggestions add constraint suggestions_pin check ((lat is nul
 -- Loại và tag chỉ nhận trong danh sách cố định.
 alter table public.places drop constraint if exists places_type_list;
 alter table public.places add constraint places_type_list check (dish_type in ('Món nước', 'Món khô / Cơm / Bún trộn', 'Món lẩu', 'Món chay', 'Món ăn vặt / Chè', 'Món nhậu / Tụ tập', 'Đồ uống', 'Chơi'));
-alter table public.places drop constraint if exists places_tags_list;
-alter table public.places add constraint places_tags_list check (tags <@ array['Bò', 'Heo', 'Gà / Vịt', 'Hải sản', 'Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu', 'Cuốn / Chấm', 'Nướng', 'Buffet', 'Gia đình']);
+alter table public.places add constraint places_tags_list check (tags <@ array['Bò', 'Heo', 'Gà / Vịt', 'Hải sản', 'Chay', 'Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu', 'Cuốn / Chấm', 'Nướng/Rán', 'Buffet', 'Gia đình']);
 alter table public.suggestions drop constraint if exists suggestions_type_list;
 alter table public.suggestions add constraint suggestions_type_list check (dish_type in ('Món nước', 'Món khô / Cơm / Bún trộn', 'Món lẩu', 'Món chay', 'Món ăn vặt / Chè', 'Món nhậu / Tụ tập', 'Đồ uống', 'Chơi'));
-alter table public.suggestions drop constraint if exists suggestions_tags_list;
-alter table public.suggestions add constraint suggestions_tags_list check (tags <@ array['Bò', 'Heo', 'Gà / Vịt', 'Hải sản', 'Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu', 'Cuốn / Chấm', 'Nướng', 'Buffet', 'Gia đình']);
+alter table public.suggestions add constraint suggestions_tags_list check (tags <@ array['Bò', 'Heo', 'Gà / Vịt', 'Hải sản', 'Chay', 'Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu', 'Cuốn / Chấm', 'Nướng/Rán', 'Buffet', 'Gia đình']);
 
 -- Nới giới hạn tọa độ từ TP.HCM ra cả Việt Nam (cho bảng đã tạo trước đó).
 alter table public.places drop constraint if exists places_lat_check;

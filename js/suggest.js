@@ -24,6 +24,7 @@ const TYPE_RULES = [
   ['karaoke,bowling,billiards,billiard,bida,khu vui chơi,game,escape room,công viên,rạp phim,cinema,pickleball,cầu lông,hồ bơi', 'Chơi'],
 ];
 const TAG_RULES = {
+  'Chay': 'chay,vegan,vegetarian',
   'Bò': 'bò,beefsteak,bít tết',
   'Heo': 'heo,lợn,cơm tấm,ba rọi,xá xíu,chả lụa',
   'Gà / Vịt': 'gà,vịt,chicken,kfc',
@@ -37,7 +38,7 @@ const TAG_RULES = {
   'Hàn': 'hàn quốc,korea,korean,seoul,tokbokki,tteokbokki,kimbap,gimbap,bibimbap,kimchi,kim chi,mì cay',
   'Âu': 'pizza,pasta,spaghetti,mì ý,steak,beefsteak,bít tết,burger,hamburger',
   'Cuốn / Chấm': 'cuốn,chấm',
-  'Nướng': 'nướng,bbq,yakiniku',
+  'Nướng/Rán': 'nướng,rán,chiên,bbq,yakiniku',
   'Buffet': 'buffet,búp phê',
   'Gia đình': 'gia đình,cơm nhà,cơm niêu,cơm quê,bếp nhà',
 };

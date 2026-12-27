@@ -175,7 +175,7 @@ function render(fit = true) {
   const wanted = Object.values(TAGS).map((list) => list.filter((t) => tags.includes(t))).filter((list) => list.length);
   const matched = places.filter((p) =>
     !p.hidden &&
-    wanted.every((list) => list.some((t) => p.tags?.includes(t))) &&
+    wanted.every((list) => list.some((t) => p.tags?.includes(t) || (t === 'Chay' && p.dish_type === 'Món chay'))) &&
     (!group || inGroup(p, group)) &&
     (!type || p.dish_type === type) &&
     (!province || (system === 'new' ? newProvince(p.province) : p.province) === province) &&

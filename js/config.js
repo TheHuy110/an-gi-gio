@@ -16,21 +16,21 @@ export const TYPES = {
 export const DISH_TYPES = Object.keys(TYPES);
 // Tag (cố định, chọn nhiều, không bắt buộc). Đổi danh sách thì đổi cả ràng buộc tags trong supabase/schema.sql.
 export const TAGS = {
-  'Nguyên liệu': ['Bò', 'Heo', 'Gà / Vịt', 'Hải sản'],
+  'Nguyên liệu': ['Bò', 'Heo', 'Gà / Vịt', 'Hải sản', 'Chay'],
   'Ẩm thực': ['Bắc', 'Trung', 'Nam', 'Hoa', 'Thái', 'Nhật', 'Hàn', 'Âu'],
-  'Kiểu': ['Cuốn / Chấm', 'Nướng', 'Buffet', 'Gia đình'],
+  'Kiểu': ['Cuốn / Chấm', 'Nướng/Rán', 'Buffet', 'Gia đình'],
 };
 export const TAG_EMOJI = {
-  'Bò': '🐮', 'Heo': '🐷', 'Gà / Vịt': '🍗', 'Hải sản': '🦐',
+  'Bò': '🐮', 'Heo': '🐷', 'Gà / Vịt': '🍗', 'Hải sản': '🦐', 'Chay': '🥦',
   'Bắc': '⛰️', 'Trung': '🏖️', 'Nam': '🌴', 'Hoa': '🥟', 'Thái': '🌶️', 'Nhật': '🍣', 'Hàn': '🥘', 'Âu': '🍝',
-  'Cuốn / Chấm': '🌯', 'Nướng': '🔥', 'Buffet': '🍱', 'Gia đình': '🏠',
+  'Cuốn / Chấm': '🌯', 'Nướng/Rán': '🔥', 'Buffet': '🍱', 'Gia đình': '🏠',
 };
 export const tagText = (tag) => `${TAG_EMOJI[tag] || ''} ${tag}`.trim();
 export const GROUPS = { an: '🍜 Ăn', uong: '🥤 Uống', choi: '🎡 Chơi' };
 // Quán chưa rõ loại: không thuộc nhóm nào, chỉ hiện ở "Tất cả".
 export const typeInfo = (type) => TYPES[type] || ['📍', 'khac', null];
-// Quán có tag Nướng luôn nằm trong "Ăn", kể cả khi loại thuộc nhóm khác (vd quán nhậu).
-export const inGroup = (p, group) => typeInfo(p.dish_type)[2] === group || (group === 'an' && !!p.tags?.includes('Nướng'));
+// Quán có tag Nướng/Rán luôn nằm trong "Ăn", kể cả khi loại thuộc nhóm khác (vd quán nhậu).
+export const inGroup = (p, group) => typeInfo(p.dish_type)[2] === group || (group === 'an' && !!p.tags?.includes('Nướng/Rán'));
 
 export const DISTRICTS = ['Quận 1', 'Quận 2', 'Quận 3', 'Quận 4', 'Quận 5', 'Quận 6', 'Quận 7', 'Quận 8', 'Quận 9',
   'Quận 10', 'Quận 11', 'Quận 12', 'Bình Tân', 'Bình Thạnh', 'Gò Vấp', 'Phú Nhuận', 'Tân Bình', 'Tân Phú',
