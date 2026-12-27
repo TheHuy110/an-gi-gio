@@ -2,10 +2,11 @@
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 
 // --- Tự cập nhật khi mở lại ứng dụng đang chạy nền ---
-const stamp = async (url) => {
+// So nội dung file, không so giờ sửa trên máy chủ (mỗi lần đăng có thể đổi giờ dù file y nguyên).
+const read = async (url) => {
   try {
-    const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
-    return res.ok ? res.headers.get('etag') || res.headers.get('last-modified') : null;
+    const res = await fetch(url, { cache: 'no-store' });
+    return res.ok ? await res.text() : null;
   } catch { return null; }
 };
 // Trang hiện tại và mọi file JS/CSS của nó, không cần liệt kê tay.
@@ -15,28 +16,20 @@ const files = () => [...new Set([location.pathname, ...performance.getEntriesByT
   .map((u) => u.pathname)])];
 
 let loaded;
-const snapshot = async () => new Map(await Promise.all(files().map(async (f) => [f, await stamp(f)])));
+const snapshot = async () => new Map(await Promise.all(files().map(async (f) => [f, await read(f)])));
 addEventListener('load', async () => { loaded = await snapshot(); });
 
-// Đang nhập form hoặc đang xem chi tiết quán thì không tự tải lại, chỉ mời.
+// Đang nhập form hoặc đang mở hộp thoại thì để yên; lần mở trang sau tự có bản mới.
 const busy = () => [...document.querySelectorAll('form, dialog[open]')].some((e) => e.getClientRects().length);
 
-function offerReload() {
-  if (document.getElementById('update')) return;
-  const button = Object.assign(document.createElement('button'), { id: 'update', type: 'button', className: 'update', textContent: '🔄 Có bản mới — bấm để cập nhật' });
-  button.onclick = () => location.reload();
-  document.body.append(button);
-}
-
 document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || !loaded) return;
+  if (document.visibilityState !== 'visible' || !loaded || busy()) return;
   const changed = await Promise.all([...loaded].map(async ([file, old]) => {
-    const now = await stamp(file);
+    const now = await read(file);
     return Boolean(old && now && now !== old);
   }));
   if (!changed.includes(true)) return;
-  if (busy()) offerReload();
-  else location.reload();
+  if (!busy()) location.reload();
 });
 
 // --- Nút cài ứng dụng ---
