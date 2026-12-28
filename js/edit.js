@@ -213,6 +213,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
         await dropUnusedPhotos(removed);
         say('✅ Đã lưu.');
         await onSaved?.(p.id);
+        dispatchEvent(new CustomEvent('app:submitted', { detail: '✅ Đã lưu.' }));
       } else {
         if (removed.length) row.remove_photos = removed;
         const { error } = await db.from('suggestions').insert({ place_id: p.id, ...row });
@@ -221,6 +222,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
         if (moved) pin.setLatLng([p.lat, p.lng]);
         moved = false;
         say('✅ Đã gửi! Sẽ hiện sau khi admin duyệt.');
+        dispatchEvent(new CustomEvent('app:submitted', { detail: '✅ Đã gửi! Sẽ hiện sau khi admin duyệt.' }));
       }
     } catch (e) {
       say(`Chưa được: ${e.message}`);

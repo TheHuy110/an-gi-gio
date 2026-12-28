@@ -343,6 +343,7 @@ form.addEventListener('submit', async (event) => {
     if (error) throw error;
     resetForm();
     status.textContent = admin ? '✅ Đã thêm quán, hiện ngay trên danh sách.' : '✅ Đã gửi! Quán sẽ hiện sau khi admin duyệt.';
+    dispatchEvent(new CustomEvent('app:submitted', { detail: status.textContent }));
   } catch (e) {
     status.textContent = `Gửi chưa được: ${e.message}`;
   } finally {

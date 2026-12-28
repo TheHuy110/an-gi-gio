@@ -55,7 +55,7 @@ async function rate(place, scores) {
     const { error } = await db.from('ratings').upsert({ place_id: place.id, user_id: user.id, ...scores });
     if (error) throw error;
     await load();
-    render(false);
+    render();
     if (!inDialog) return;
     const p = places.find((x) => x.id === place.id);
     openDialog(p, inDialog.menu);
@@ -133,7 +133,7 @@ function openDialog(p, menu = false, ask = !menu) {
 // Admin sửa trực tiếp xong thì tải lại và mở lại hộp thoại.
 async function saved(id) {
   await load();
-  render(false);
+  render();
   const p = places.find((x) => x.id === id);
   if (p && inDialog) openDialog(p);
 }
@@ -164,7 +164,8 @@ function fitMap() {
   if (bounds) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
 }
 
-function render(fit = true) {
+// Bản đồ chỉ tự khung lại khi đổi tỉnh / quận (fit = true); còn lại giữ nguyên chỗ đang xem.
+function render(fit = false) {
   const q = plain($('q').value.trim());
   const type = $('type').value;
   const system = $('system').value;
@@ -232,7 +233,7 @@ setGroup('');
 function setView(list) {
   $('list').hidden = !list;
   $('best-label').hidden = !list;
-  if ($('best').checked) render(false); // thứ tự khác nhau giữa bản đồ và danh sách
+  if ($('best').checked) render(); // thứ tự khác nhau giữa bản đồ và danh sách
   $('map-view').hidden = list;
   $('view-list').ariaPressed = String(list);
   $('view-map').ariaPressed = String(!list);
@@ -250,11 +251,11 @@ $('dialog').addEventListener('close', () => { inDialog = null; });
 $('tag-filter').addEventListener('change', () => render());
 $('clear-tags').addEventListener('click', () => { tagFilter.set([]); render(); });
 $('system').addEventListener('input', () => { fillProvinces(); render(); });
-for (const id of ['q', 'type', 'province', 'district']) $(id).addEventListener('input', () => render());
-// Bật/tắt "Đang mở cửa" chỉ lọc lại quán, giữ nguyên chỗ đang xem trên bản đồ.
-$('open').addEventListener('input', () => render(false));
+for (const id of ['q', 'type']) $(id).addEventListener('input', () => render());
+for (const id of ['province', 'district']) $(id).addEventListener('input', () => render(true));
+$('open').addEventListener('input', () => render());
 for (const id of ['province', 'district']) $(id).addEventListener('input', remember);
-$('best').addEventListener('change', () => render(false));
+$('best').addEventListener('change', () => render());
 // Chọn tỉnh (và quận, nếu ở TP.HCM cũ) theo vị trí, xếp quán gần trước và đưa bản đồ về chỗ đang đứng.
 async function locate(button) {
   button.disabled = true;
@@ -269,7 +270,7 @@ async function locate(button) {
     const district = old === HCM ? districtAt(...position) : '';
     $('district').value = places.some((p) => p.province === HCM && p.district === district) ? district : '';
     remember();
-    render(false);
+    render();
     needFit = false;
     setView(false);
     map.setView(here, 14);
@@ -296,7 +297,7 @@ function start() {
 $('start-province').addEventListener('change', () => {
   $('province').value = $('start-province').value;
   $('start').close();
-  render();
+  render(true);
 });
 $('start-locate').addEventListener('click', async () => {
   if (await locate($('start-locate'))) $('start').close();
@@ -352,4 +353,39 @@ function openTarget() {
 }
 if (!target && !sharedId) start();
 const ready = load();
-ready.then(() => { setGroup(group); render(); openTarget(); openShared(); }).catch((e) => { $('status').textContent = `Không tải được dữ liệu: ${e.message}`; });
+// Nhớ chỗ đang xem và bộ lọc trong tab này: tải lại (cập nhật) hay sang trang khác rồi quay về vẫn y nguyên.
+const FILTERS = ['province', 'district', 'type', 'q'];
+let restored = false; // chưa khôi phục xong thì không ghi đè
+function keepView() {
+  if (!restored) return;
+  const { lat, lng } = map.getCenter();
+  try {
+    sessionStorage.setItem('view', JSON.stringify({
+      center: [lat, lng], zoom: map.getZoom(), group, tags: tagFilter.get(), selected, list: !$('list').hidden,
+      open: $('open').checked, best: $('best').checked, ...Object.fromEntries(FILTERS.map((id) => [id, $(id).value])),
+    }));
+  } catch { /* trình duyệt chặn lưu */ }
+}
+addEventListener('pagehide', keepView);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keepView(); });
+
+function showData() {
+  let view = null;
+  try { view = JSON.parse(sessionStorage.getItem('view')); } catch { /* bỏ qua */ }
+  restored = true;
+  if (!view) {
+    setGroup(group);
+    render(true);
+    return;
+  }
+  setGroup(view.group);
+  for (const id of FILTERS) $(id).value = view[id];
+  tagFilter.set(view.tags);
+  $('open').checked = view.open;
+  $('best').checked = view.best;
+  map.setView(view.center, view.zoom, { animate: false });
+  selected = view.selected;
+  setView(view.list);
+  render();
+}
+ready.then(() => { showData(); openTarget(); openShared(); }).catch((e) => { $('status').textContent = `Không tải được dữ liệu: ${e.message}`; });

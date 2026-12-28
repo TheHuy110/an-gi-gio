@@ -16,21 +16,64 @@ const files = () => [...new Set([location.pathname, ...performance.getEntriesByT
   .map((u) => u.pathname)])];
 
 let loaded;
+let stale = false;
 const snapshot = async () => new Map(await Promise.all(files().map(async (f) => [f, await read(f)])));
 addEventListener('load', async () => { loaded = await snapshot(); });
 
-// Đang nhập form hoặc đang mở hộp thoại thì để yên; lần mở trang sau tự có bản mới.
+// Đang nhập form hoặc đang mở hộp thoại thì để yên.
 const busy = () => [...document.querySelectorAll('form, dialog[open]')].some((e) => e.getClientRects().length);
 
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || !loaded || busy()) return;
-  const changed = await Promise.all([...loaded].map(async ([file, old]) => {
-    const now = await read(file);
-    return Boolean(old && now && now !== old);
-  }));
-  if (!changed.includes(true)) return;
-  if (!busy()) location.reload();
+const button = Object.assign(document.createElement('button'), { type: 'button', className: 'toast', textContent: '🔄 Cập nhật', hidden: true });
+document.body.append(button);
+const showButton = () => { button.hidden = !stale || busy(); };
+document.addEventListener('close', showButton, true); // đóng hộp thoại
+document.addEventListener('click', () => setTimeout(showButton));
+
+async function check() {
+  if (!stale && loaded) {
+    const changed = await Promise.all([...loaded].map(async ([file, old]) => {
+      const now = await read(file);
+      return Boolean(old && now && now !== old);
+    }));
+    stale = changed.includes(true);
+  }
+  showButton();
+  return stale;
+}
+
+// Tải lại hẳn: lấy mới mọi file (bỏ qua bộ đệm của trình duyệt) rồi mới reload.
+async function refresh() {
+  await Promise.all([...loaded.keys()].map((f) => fetch(f, { cache: 'reload' }).catch(() => {})));
+  location.reload();
+}
+button.onclick = refresh;
+
+// Kiểm tra định kỳ chỉ hiện nút; tự tải lại khi quay lại ứng dụng hoặc vừa gửi xong.
+setInterval(() => { if (document.visibilityState === 'visible') check(); }, 10 * 60 * 1000);
+const comeBack = async () => { if (await check() && !busy()) refresh(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') comeBack(); });
+addEventListener('pageshow', (e) => { if (e.persisted) comeBack(); });
+
+// Gửi xong: có bản mới thì tải lại, rồi báo lại lời nhắn để người dùng biết đã gửi.
+addEventListener('app:submitted', async ({ detail }) => {
+  let typing = false;
+  const touched = () => { typing = true; };
+  document.addEventListener('input', touched);
+  const update = await check();
+  document.removeEventListener('input', touched);
+  if (!update || typing) return;
+  try { sessionStorage.setItem('flash', detail); } catch { /* vẫn tải lại */ }
+  refresh();
 });
+try {
+  const message = sessionStorage.getItem('flash');
+  if (message) {
+    sessionStorage.removeItem('flash');
+    const note = Object.assign(document.createElement('p'), { className: 'toast', role: 'status', textContent: message });
+    document.body.append(note);
+    setTimeout(() => note.remove(), 6000);
+  }
+} catch { /* trình duyệt chặn lưu */ }
 
 // --- Nút cài ứng dụng ---
 const install = document.getElementById('install');
