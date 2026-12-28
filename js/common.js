@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, CENTER, tagText } from './config.js';
-import { isShortLink, parseMapsUrl, parseCoords, addressQueries, formatOsmAddress } from './gmaps.js';
+import { isShortLink, parseMapsUrl, parseCoords, addressQueries, sameHouse, formatOsmAddress } from './gmaps.js';
 import { parsePlusCode, provinceCenter, decodePlusCode } from './pluscode.js';
 import { HCM, provinceAt } from './provinces.js';
 import { addBasemap } from './basemap.js';
@@ -38,11 +38,13 @@ export async function findAddress(address, isStale) {
   for (const { q, area } of addressQueries(address)) {
     await new Promise((done) => setTimeout(done, 1100));
     if (isStale()) return null;
-    const params = new URLSearchParams({ format: 'jsonv2', countrycodes: 'vn', limit: '5', 'accept-language': 'vi', q });
+    const params = new URLSearchParams({ format: 'jsonv2', countrycodes: 'vn', limit: '5', 'accept-language': 'vi', addressdetails: '1', q });
     const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`);
     if (!res.ok) return null;
-    const at = (await res.json()).map((r) => [Number(r.lat), Number(r.lon)]).find(([lat, lng]) => inVietnam(lat, lng));
-    if (at) return { at, area };
+    const hits = (await res.json()).filter((r) => inVietnam(Number(r.lat), Number(r.lon)));
+    const house = hits.find((r) => sameHouse(address, r.address));
+    const hit = house || hits[0];
+    if (hit) return { at: [Number(hit.lat), Number(hit.lon)], area, exact: Boolean(house) };
   }
   return null;
 }

@@ -70,7 +70,7 @@ function updateHint() {
 }
 
 // Ai đặt ghim: 'code' (Plus Code/tọa độ dán vào), 'link' (vị trí chính xác trong link), 'user' (đặt tay),
-// 'search' (gần đúng) hay 'area' (chỉ tới khu vực, phải kéo lại).
+// 'osm' (OpenStreetMap tìm đúng số nhà), 'search' (gần đúng, vd chỉ đúng đường) hay 'area' (chỉ tới khu vực, phải kéo lại).
 let source = '';
 function setPin(latlng, from = 'user') {
   if (pin) pin.setLatLng(latlng);
@@ -122,7 +122,7 @@ form.elements.name.addEventListener('input', scheduleCheck);
 
 // Tự tìm địa chỉ trên bản đồ; không đè ghim đặt tay hoặc lấy từ tọa độ trong link.
 let search = 0;
-const canSearch = () => !pin || source === 'search' || source === 'area';
+const canSearch = () => !pin || ['osm', 'search', 'area'].includes(source);
 async function searchPin(address, say) {
   const current = ++search;
   const stale = () => current !== search || !canSearch();
@@ -131,9 +131,15 @@ async function searchPin(address, say) {
   let hit = null;
   try { hit = await findAddress(address, stale); } catch { /* người dùng tự ghim */ }
   if (stale()) return say('');
-  if (!hit) return say('Không tìm được địa chỉ. Hãy ghim trên bản đồ.');
-  setPin(hit.at, hit.area ? 'area' : 'search');
+  if (!hit) {
+    if (source === 'osm') source = 'search'; // ghim cũ không còn khớp địa chỉ
+    needsCoords = true;
+    updateHint();
+    return say('Không tìm được địa chỉ. Hãy ghim trên bản đồ.');
+  }
+  setPin(hit.at, hit.area ? 'area' : hit.exact ? 'osm' : 'search');
   map.setView(hit.at, hit.area ? 14 : 17);
+  if (hit.exact) return say('✅ Đã ghim đúng số nhà theo OpenStreetMap.');
   say(hit.area ? '⚠️ Chỉ tìm được khu vực. Hãy kéo ghim đến đúng quán.' : '⚠️ Đã ghim theo địa chỉ (gần đúng). Hãy kéo ghim cho đúng quán.');
 }
 const addressStatus = document.getElementById('address-status');
@@ -183,9 +189,9 @@ async function readLink() {
   if (found.lat === undefined) {
     // Ghim còn lại từ link/địa chỉ trước không phải của quán này.
     if (pin && source !== 'user' && source !== 'code') source = 'search';
+    if (linkAddress) return searchPin(linkAddress, say);
     needsCoords = true;
     updateHint();
-    if (linkAddress) return searchPin(linkAddress, say);
     return say('Link không có vị trí. Hãy chép địa chỉ từ Google Maps dán vào ô Địa chỉ.');
   }
   if (!inVietnam(found.lat, found.lng)) return say('Link này nằm ngoài Việt Nam.');
@@ -296,7 +302,7 @@ form.addEventListener('submit', async (event) => {
       return fail('Hãy trả lời câu hỏi về quán trùng ở trên.');
     }
     const admin = await isAdmin();
-    const exact = source === 'link' || source === 'code' || (source === 'user' && admin);
+    const exact = source === 'link' || source === 'code' || source === 'osm' || (source === 'user' && admin);
     const user = await ensureUser();
     const photos = await uploadPhotos(user.id, files);
     const dishPhotos = await uploadPhotos(user.id, dishFiles);

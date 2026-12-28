@@ -97,13 +97,16 @@ export function editBox(p, { admin = false, onSaved } = {}) {
       if (mine !== request) return;
       if (found.address && !form.elements.address.value) form.elements.address.value = found.address;
       let at = found.lat === undefined ? null : [found.lat, found.lng];
-      const isExact = Boolean(at) && !found.approx;
+      let isExact = Boolean(at) && !found.approx;
       if (!at && found.address) {
         say('Đang tìm địa chỉ trên bản đồ…');
         const hit = await findAddress(found.address, () => mine !== request);
         if (mine !== request) return;
         // Quán đã có ghim nên bỏ qua kết quả chỉ ở mức khu vực.
-        if (hit && !hit.area) at = hit.at;
+        if (hit && !hit.area) {
+          at = hit.at;
+          isExact = hit.exact;
+        }
       }
       if (!at || !inVietnam(...at)) return say('Không lấy được vị trí từ link, hãy kéo ghim.');
       setPin(at, isExact);

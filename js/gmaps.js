@@ -71,6 +71,14 @@ export function formatOsmAddress(data) {
   return parts.join(', ').slice(0, 200);
 }
 
+// Kết quả OpenStreetMap có đúng số nhà và tên đường của địa chỉ không (không chỉ đúng đường).
+export function sameHouse(address, found) {
+  const plain = (s) => (s || '').normalize('NFC').toLowerCase().replace(/(đường|đ\.)\s*/g, '').trim();
+  const [, number, street] = address.trim().match(/^(?:số\s+)?(\d[\w/-]*)\s+([^,]+)/i) || [];
+  if (!number || !found?.house_number || !found.road) return false;
+  return plain(found.house_number) === plain(number) && plain(street) === plain(found.road);
+}
+
 // Các câu tìm địa chỉ cho OpenStreetMap, từ cụ thể đến rộng. Câu nào cũng giữ tên thị xã/quận.
 // area = chỉ tìm được khu vực (không có đường), ghim đó chỉ để đưa bản đồ tới gần.
 export function addressQueries(address) {
