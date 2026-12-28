@@ -29,10 +29,12 @@ function matchList(matches) {
 let hidden = new Set(); // quán bị ẩn vì điểm thấp
 const card = (p, matches = []) => placeCard(p, [
   hidden.has(p.id) ? el('p', { className: 'warn', textContent: '🙈 Đang ẩn: điểm dưới 5.' }) : null,
+  p.pin_exact === false ? el('p', { className: 'warn', textContent: '📍 Ghim chưa xác nhận.' }) : null,
   matchList(matches),
   el('a', { href: directionsUrl(p), target: '_blank', rel: 'noopener', textContent: 'Xem vị trí' }),
   el('div', { className: 'row' },
     p.status !== 'approved' ? el('button', { type: 'button', textContent: 'Duyệt', onclick: () => act(db.from('places').update({ status: 'approved' }).eq('id', p.id)) }) : null,
+    p.pin_exact === false ? el('button', { type: 'button', textContent: '📍 Ghim đúng', onclick: () => act(db.from('places').update({ pin_exact: true }).eq('id', p.id)) }) : null,
     el('button', { type: 'button', className: 'danger', textContent: 'Xóa', onclick: () => remove(p) })),
   editBox(p, { admin: true, onSaved: show }),
 ]);
@@ -60,7 +62,8 @@ function suggestionCard(s, place) {
     s.open_time ? line('Giờ', place.open_time && hoursText(place), hoursText(s)) : null,
     s.gmaps_url ? el('p', {}, link(s.gmaps_url, 'Link Google Maps mới')) : null,
     s.lat != null ? el('p', {}, `Dời ghim ${Math.round(distanceKm([place.lat, place.lng], [s.lat, s.lng]) * 1000)} m: `,
-      link(directionsUrl(place), 'vị trí cũ'), ' → ', link(directionsUrl(s), 'vị trí mới')) : null,
+      link(directionsUrl(place), 'vị trí cũ'), ' → ', link(directionsUrl(s), 'vị trí mới'),
+      s.pin_exact ? ' · từ Plus Code / link chính xác' : null) : null,
     photos('Thêm ảnh món:', s.dish_photos),
     photos('Thêm ảnh menu:', s.photos),
     photos('Gỡ ảnh:', s.remove_photos),

@@ -1,5 +1,6 @@
 import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, shareLink, hasHours, hoursWarning, directionsUrl, photoUrl, photoStrip, isAdmin } from './common.js';
 import { editBox } from './edit.js';
+import { pinWarning, askPin } from './pinconfirm.js';
 import { score, ratingBox, missingInfo } from './rating.js';
 import { HCM, PROVINCES, newProvince, provinceAt, provinceBounds } from './provinces.js';
 import { districtAt, districtBounds } from './district.js';
@@ -106,7 +107,7 @@ function card(p) {
         shareButton(p, '🔗'))));
 }
 
-function openDialog(p, menu = false) {
+function openDialog(p, menu = false, ask = !menu) {
   inDialog = { id: p.id, menu };
   let content;
   if (menu) {
@@ -117,6 +118,7 @@ function openDialog(p, menu = false) {
       p.photos.length ? null : el('p', { className: 'meta', textContent: 'Chưa có ảnh menu. Bạn có thể thêm trong "Chi tiết".' }));
   } else {
     content = placeCard(p, [
+      pinWarning(p, { admin, onSaved: saved }),
       photoStrip(p.dish_photos, `Món ở ${p.name}`),
       ratingBox(p, mine.get(p.id), (scores) => rate(p, scores)),
       el('div', { className: 'row' }, directions(p), shareButton(p, '🔗 Chia sẻ quán')),
@@ -125,6 +127,7 @@ function openDialog(p, menu = false) {
   }
   $('dialog-body').replaceChildren(content);
   if (!$('dialog').open) $('dialog').showModal();
+  if (ask) askPin(p, { admin, onSaved: saved });
 }
 
 // Admin sửa trực tiếp xong thì tải lại và mở lại hộp thoại.
@@ -342,7 +345,7 @@ function openTarget() {
   const p = places.find((x) => x.id === target);
   if (!p) return;
   history.replaceState(null, '', location.pathname);
-  openDialog(p);
+  openDialog(p, false, false);
   const box = $('dialog-body').querySelector('.edit');
   box.open = true;
   box.scrollIntoView();

@@ -221,6 +221,17 @@ alter table public.ratings add constraint ratings_scores_check check (
   num_nulls(taste, price, space) in (0, 3)
   and taste between 1 and 10 and price between 1 and 10 and space between 1 and 10);
 
+-- Ghim đã xác nhận (Plus Code, tọa độ, link chính xác hoặc admin). false = trang web cảnh báo.
+-- Quán cũ chỉ tính là đúng nếu link đã lưu có vị trí của quán; chỉ điền một lần lúc thêm cột.
+do $$ begin
+  if not exists (select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'places' and column_name = 'pin_exact') then
+    alter table public.places add column pin_exact boolean not null default false;
+    update public.places set pin_exact = true where gmaps_url ~ '!3d-?[0-9.]+!4d-?[0-9.]+';
+  end if;
+end $$;
+alter table public.suggestions add column if not exists pin_exact boolean;
+
 -- Xóa view trước vì thêm cột vào places làm đổi thứ tự cột.
 drop view if exists public.places_with_rating;
 create view public.places_with_rating with (security_invoker = true) as
@@ -346,6 +357,8 @@ begin
     gmaps_url = coalesce(s.gmaps_url, p.gmaps_url),
     lat = coalesce(s.lat, p.lat),
     lng = coalesce(s.lng, p.lng),
+    -- Đã xác nhận thì giữ: admin vừa duyệt vị trí mới.
+    pin_exact = p.pin_exact or coalesce(s.pin_exact, false),
     photos = p.photos,
     dish_photos = p.dish_photos
   where id = p.id;

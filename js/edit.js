@@ -56,9 +56,11 @@ export function editBox(p, { admin = false, onSaved } = {}) {
   let map = null;
   let pin = null;
   let moved = false;
-  const setPin = (latlng) => {
+  let exact = false; // ghim mới lấy từ Plus Code, tọa độ, link chính xác hoặc admin đặt tay
+  const setPin = (latlng, isExact = admin) => {
     pin.setLatLng(latlng);
     moved = true;
+    exact = isExact;
     const { lat, lng } = pin.getLatLng();
     const district = districtAt(lat, lng);
     const inCity = provinceAt(lat, lng) === HCM;
@@ -82,7 +84,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     if (mine !== request || !found) return;
     if (found.error) return say(found.error);
     if (!inVietnam(...found.at)) return say('Tọa độ nằm ngoài Việt Nam.');
-    setPin(found.at);
+    setPin(found.at, !found.approx);
     map.setView(found.at, 17);
     say(found.approx ? '⚠️ Không tìm được phường/xã, hãy kiểm tra ghim.' : 'Đã dời ghim theo tọa độ.');
   });
@@ -95,6 +97,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
       if (mine !== request) return;
       if (found.address && !form.elements.address.value) form.elements.address.value = found.address;
       let at = found.lat === undefined ? null : [found.lat, found.lng];
+      const isExact = Boolean(at) && !found.approx;
       if (!at && found.address) {
         say('Đang tìm địa chỉ trên bản đồ…');
         const hit = await findAddress(found.address, () => mine !== request);
@@ -103,7 +106,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
         if (hit && !hit.area) at = hit.at;
       }
       if (!at || !inVietnam(...at)) return say('Không lấy được vị trí từ link, hãy kéo ghim.');
-      setPin(at);
+      setPin(at, isExact);
       map.setView(at, 17);
       say('Đã dời ghim theo link, hãy kiểm tra lại.');
       if (form.elements.address.value) return;
@@ -142,6 +145,8 @@ export function editBox(p, { admin = false, onSaved } = {}) {
       const { lat, lng } = pin.getLatLng();
       if (!inVietnam(lat, lng)) throw new Error('Ghim phải nằm trong Việt Nam.');
       Object.assign(row, { lat, lng });
+      // Database chưa chạy schema.sql mới thì không gửi cột này.
+      if ('pin_exact' in p) row.pin_exact = exact;
     }
     return row;
   }

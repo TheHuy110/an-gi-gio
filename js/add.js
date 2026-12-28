@@ -5,6 +5,7 @@ import { HCM, provinceAt } from './provinces.js';
 import { DISTRICTS, DISH_TYPES } from './config.js';
 import { tagField } from './tags.js';
 import { suggest } from './suggest.js';
+import { pinHelp, mapsSearchUrl } from './pinhelp.js';
 
 const form = document.getElementById('form');
 const status = document.getElementById('status');
@@ -41,16 +42,35 @@ const fillDistrict = () => {
 };
 form.elements.address.addEventListener('input', fillDistrict);
 
-// Ghim chưa chính xác (hoặc link không có vị trí) thì nhắc dán tọa độ.
+// Ghim chưa chắc đúng (hoặc link không có vị trí) thì cảnh báo và hướng dẫn lấy Plus Code.
 const pinHint = document.getElementById('pin-hint');
 let needsCoords = false;
+let helped = false; // hộp thoại chỉ tự mở một lần cho mỗi quán
+function openHelp() {
+  const link = findMapsUrl(form.elements.gmaps.value);
+  pinHelp({
+    mapsUrl: link || mapsSearchUrl(form.elements.name.value.trim(), form.elements.address.value.trim()),
+    onSubmit: async (text, say) => {
+      form.elements.coords.value = text;
+      const exact = await readCoords();
+      if (!exact) say(coordsStatus.textContent);
+      return exact;
+    },
+  });
+}
 function updateHint() {
   pinHint.hidden = !(source === 'search' || source === 'area' || (!pin && needsCoords));
   if (pinHint.hidden) return pinHint.replaceChildren();
-  pinHint.replaceChildren(el('p', { className: 'warn', textContent: pin ? '⚠️ Ghim này chưa chính xác. Dán Plus Code để ghim đúng quán.' : '⚠️ Chưa có vị trí. Dán Plus Code để ghim quán.' }));
+  pinHint.replaceChildren(
+    el('p', { className: 'warn', textContent: pin ? '⚠️ Ghim này có thể chưa đúng.' : '⚠️ Chưa có vị trí.' }),
+    el('button', { type: 'button', textContent: '📍 Cách lấy Plus Code', onclick: openHelp }));
+  if (helped) return;
+  helped = true;
+  openHelp();
 }
 
-// Ai đặt ghim: 'user', 'link', 'search' (theo đường) hay 'area' (chỉ tới khu vực, phải kéo lại).
+// Ai đặt ghim: 'code' (Plus Code/tọa độ dán vào), 'link' (vị trí chính xác trong link), 'user' (đặt tay),
+// 'search' (gần đúng) hay 'area' (chỉ tới khu vực, phải kéo lại).
 let source = '';
 function setPin(latlng, from = 'user') {
   if (pin) pin.setLatLng(latlng);
@@ -162,7 +182,7 @@ async function readLink() {
   search++; // link mới thay cho lần tìm đang chạy
   if (found.lat === undefined) {
     // Ghim còn lại từ link/địa chỉ trước không phải của quán này.
-    if (pin && source !== 'user') source = 'search';
+    if (pin && source !== 'user' && source !== 'code') source = 'search';
     needsCoords = true;
     updateHint();
     if (linkAddress) return searchPin(linkAddress, say);
@@ -197,6 +217,7 @@ function resetForm() {
   box.hidden = true;
   source = '';
   needsCoords = false;
+  helped = false;
   updateHint();
   addressStatus.textContent = '';
   coordsRun++;
@@ -206,7 +227,8 @@ function resetForm() {
 map.on('click', (e) => setPin(e.latlng));
 const coordsStatus = document.getElementById('coords-status');
 let coordsRun = 0;
-form.elements.coords.addEventListener('input', async () => {
+// Trả về true nếu đã ghim được vị trí chính xác.
+async function readCoords() {
   const current = ++coordsRun;
   const stale = () => current !== coordsRun;
   const text = form.elements.coords.value.trim();
@@ -219,16 +241,21 @@ form.elements.coords.addEventListener('input', async () => {
   if (found.error) return say(found.error);
   if (!inVietnam(...found.at)) return say('Tọa độ nằm ngoài Việt Nam.');
   search++; // vị trí dán tay thay cho lần tìm địa chỉ đang chạy
-  setPin(found.at, found.approx ? 'search' : 'user');
+  setPin(found.at, found.approx ? 'search' : 'code');
   map.setView(found.at, 17);
   say(found.approx ? '⚠️ Không tìm được phường/xã, ghim có thể sai. Hãy kiểm tra trên bản đồ.' : '✅ Đã ghim đúng vị trí.');
   // Địa chỉ tạm từ OpenStreetMap là của ghim cũ: lấy lại theo ghim mới.
-  if (linkAddress || found.approx || form.elements.address.value !== auto.address) return;
-  const address = await addressAt(...found.at, stale);
+  if (!found.approx) fillOsmAddress(found.at, stale);
+  return !found.approx;
+}
+async function fillOsmAddress(at, stale) {
+  if (linkAddress || form.elements.address.value !== auto.address) return;
+  const address = await addressAt(...at, stale);
   if (!address || stale() || form.elements.address.value !== auto.address) return;
   autofill('address', address);
   fillDistrict();
-});
+}
+form.elements.coords.addEventListener('input', readCoords);
 document.getElementById('locate').addEventListener('click', async () => {
   try {
     const here = await getPosition();
@@ -264,6 +291,7 @@ form.addEventListener('submit', async (event) => {
       return fail('Hãy trả lời câu hỏi về quán trùng ở trên.');
     }
     const admin = await isAdmin();
+    const exact = source === 'link' || source === 'code' || (source === 'user' && admin);
     const user = await ensureUser();
     const photos = await uploadPhotos(user.id, files);
     const dishPhotos = await uploadPhotos(user.id, dishFiles);
@@ -271,14 +299,18 @@ form.addEventListener('submit', async (event) => {
       name: f.name.value.trim(), dishes: dishes.length ? dishes : null,
       dish_type: f.dish_type.value || null, district: f.district.value || null,
       ...(link && { gmaps_url: link }),
-      address: f.address.value.trim() || null, lat: at.lat, lng: at.lng,
+      address: f.address.value.trim() || null, lat: at.lat, lng: at.lng, pin_exact: exact,
       open_time: f.open_time.value || null, close_time: f.close_time.value || null, photos, ...(dishPhotos.length && { dish_photos: dishPhotos }),
       ...(gmapsId && { gmaps_id: gmapsId }),
       ...(tags.get().length && { tags: tags.get() }),
       ...(admin && { status: 'approved' }),
     };
     let { error } = await db.from('places').insert(row);
-    // Database chưa chạy schema.sql mới thì chưa có cột gmaps_id.
+    // Database chưa chạy schema.sql mới thì thiếu cột: bỏ pin_exact trước, rồi tới gmaps_id và tags.
+    if (error?.code === 'PGRST204') {
+      delete row.pin_exact;
+      ({ error } = await db.from('places').insert(row));
+    }
     if (error?.code === 'PGRST204') {
       delete row.gmaps_id;
       delete row.tags;

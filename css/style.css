@@ -71,6 +71,10 @@ dialog > .close { float: right; }
 #start .row { justify-content: center; }
 .qr { display: block; width: min(240px, 100%); margin: 12px auto; border-radius: 10px; }
 dialog .card { border: 0; padding: 0; }
+.pin-help h3 { margin-top: 0; }
+.pin-help ol { padding-left: 20px; }
+.pin-help img { width: 100%; height: auto; border-radius: 10px; }
+.pin-help input { width: 100%; }
 .menu-photo { display: block; width: 100%; border-radius: 10px; margin-bottom: 8px; }
 
 summary { cursor: pointer; color: var(--accent); }
