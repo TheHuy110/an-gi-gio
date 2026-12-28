@@ -1,5 +1,5 @@
-import { db, ensureUser, makeMap, getPosition, uploadPhotos, inVietnam, splitDishes, findAddress, addressAt, isAdmin, el, directionsUrl } from './common.js';
-import { findMapsUrl, isShortLink, parseMapsUrl, parseCoords } from './gmaps.js';
+import { db, ensureUser, makeMap, getPosition, uploadPhotos, inVietnam, splitDishes, findAddress, addressAt, readPosition, isAdmin, el, directionsUrl } from './common.js';
+import { findMapsUrl, isShortLink, parseMapsUrl } from './gmaps.js';
 import { guessDistrict, districtAt } from './district.js';
 import { HCM, provinceAt } from './provinces.js';
 import { DISTRICTS, DISH_TYPES } from './config.js';
@@ -49,11 +49,11 @@ function updateHint() {
   if (pinHint.hidden) return pinHint.replaceChildren();
   const link = findMapsUrl(form.elements.gmaps.value);
   pinHint.replaceChildren(
-    el('p', { className: 'warn', textContent: pin ? '⚠️ Ghim này chưa chính xác. Dán tọa độ để ghim đúng quán:' : '⚠️ Chưa có vị trí. Dán tọa độ để ghim quán:' }),
+    el('p', { className: 'warn', textContent: pin ? '⚠️ Ghim này chưa chính xác. Dán tọa độ hoặc Plus Code để ghim đúng quán:' : '⚠️ Chưa có vị trí. Dán tọa độ hoặc Plus Code để ghim quán:' }),
     el('ol', {},
       el('li', {}, link ? el('a', { href: link, target: '_blank', rel: 'noopener', textContent: 'Mở quán trong Google Maps' }) : 'Mở quán trong Google Maps'),
-      el('li', { textContent: 'Nhấn giữ vào quán (máy tính: bấm chuột phải), chép dãy số.' }),
-      el('li', { textContent: 'Dán vào ô Tọa độ ngay bên dưới.' })),
+      el('li', { textContent: 'Nhấn giữ vào quán (máy tính: bấm chuột phải), chép dãy số hoặc Plus Code.' }),
+      el('li', { textContent: 'Dán vào ô Tọa độ / Plus Code ngay bên dưới.' })),
   );
 }
 
@@ -206,23 +206,36 @@ function resetForm() {
   needsCoords = false;
   updateHint();
   addressStatus.textContent = '';
+  coordsRun++;
   coordsStatus.textContent = coordsHelp;
   fillDistrict();
 }
 map.on('click', (e) => setPin(e.latlng));
 const coordsStatus = document.getElementById('coords-status');
 const coordsHelp = coordsStatus.textContent;
-form.elements.coords.addEventListener('input', () => {
+let coordsRun = 0;
+form.elements.coords.addEventListener('input', async () => {
+  const current = ++coordsRun;
+  const stale = () => current !== coordsRun;
   const text = form.elements.coords.value.trim();
-  const at = parseCoords(text);
-  if (!at || !inVietnam(...at)) {
-    coordsStatus.textContent = !text ? coordsHelp : at ? 'Tọa độ nằm ngoài Việt Nam.' : 'Chưa đúng dạng, ví dụ: 10.29123, 105.76123';
-    return;
-  }
-  search++; // tọa độ dán tay thay cho lần tìm địa chỉ đang chạy
-  setPin(at);
-  map.setView(at, 17);
-  coordsStatus.textContent = '✅ Đã ghim đúng tọa độ.';
+  const say = (msg) => { coordsStatus.textContent = msg; };
+  if (!text) return say(coordsHelp);
+  say('Đang tìm vị trí…');
+  const found = await readPosition(text, stale);
+  if (stale()) return;
+  if (!found) return say('Chưa đúng dạng, ví dụ: 10.29123, 105.76123 hoặc QMP9+Q2 Nhiêu Lộc, Hồ Chí Minh');
+  if (found.error) return say(found.error);
+  if (!inVietnam(...found.at)) return say('Tọa độ nằm ngoài Việt Nam.');
+  search++; // vị trí dán tay thay cho lần tìm địa chỉ đang chạy
+  setPin(found.at, found.approx ? 'search' : 'user');
+  map.setView(found.at, 17);
+  say(found.approx ? '⚠️ Không tìm được phường/xã, ghim có thể sai. Hãy kiểm tra trên bản đồ.' : '✅ Đã ghim đúng vị trí.');
+  // Địa chỉ tạm từ OpenStreetMap là của ghim cũ: lấy lại theo ghim mới.
+  if (linkAddress || found.approx || form.elements.address.value !== auto.address) return;
+  const address = await addressAt(...found.at, stale);
+  if (!address || stale() || form.elements.address.value !== auto.address) return;
+  autofill('address', address);
+  fillDistrict();
 });
 document.getElementById('locate').addEventListener('click', async () => {
   try {

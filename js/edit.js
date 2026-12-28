@@ -1,6 +1,6 @@
 // Ô "Sửa thông tin": người dùng gửi phần thay đổi chờ duyệt, admin lưu thẳng.
-import { db, ensureUser, el, uploadPhotos, splitDishes, photoUrl, makeMap, inVietnam, readMapsLink, dropUnusedPhotos, findAddress, addressAt } from './common.js';
-import { findMapsUrl, parseCoords } from './gmaps.js';
+import { db, ensureUser, el, uploadPhotos, splitDishes, photoUrl, makeMap, inVietnam, readMapsLink, dropUnusedPhotos, findAddress, addressAt, readPosition } from './common.js';
+import { findMapsUrl } from './gmaps.js';
 import { districtAt } from './district.js';
 import { HCM, provinceAt } from './provinces.js';
 import { DISTRICTS, DISH_TYPES } from './config.js';
@@ -47,7 +47,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     label('Mở cửa', input('open_time', time(p.open_time), { type: 'time' })),
     label('Đóng cửa (24 giờ: giống giờ mở)', input('close_time', time(p.close_time), { type: 'time' })),
     label('Link Google Maps', input('gmaps', p.gmaps_url, { maxLength: 2500 })),
-    label('Tọa độ', input('coords', '', { maxLength: 60, placeholder: 'Dán từ Google Maps: 10.29123, 105.76123' })),
+    label('Tọa độ / Plus Code', input('coords', '', { maxLength: 200, placeholder: '10.29123, 105.76123 hoặc Plus Code' })),
     el('p', { className: 'meta', textContent: 'Vị trí: dán tọa độ, kéo ghim hoặc bấm lên bản đồ.' }),
     mapBox, ...photoFields, button, status);
   const say = (msg) => { status.textContent = msg; };
@@ -75,14 +75,16 @@ export function editBox(p, { admin = false, onSaved } = {}) {
   });
 
   let request = 0;
-  form.elements.coords.addEventListener('input', (event) => {
-    const at = parseCoords(event.target.value);
-    if (!at || !map) return;
-    if (!inVietnam(...at)) return say('Tọa độ nằm ngoài Việt Nam.');
-    request++; // thay cho lần đọc link đang chạy
-    setPin(at);
-    map.setView(at, 17);
-    say('Đã dời ghim theo tọa độ.');
+  form.elements.coords.addEventListener('input', async (event) => {
+    if (!map || !event.target.value.trim()) return;
+    const mine = ++request; // thay cho lần đọc link đang chạy
+    const found = await readPosition(event.target.value, () => mine !== request);
+    if (mine !== request || !found) return;
+    if (found.error) return say(found.error);
+    if (!inVietnam(...found.at)) return say('Tọa độ nằm ngoài Việt Nam.');
+    setPin(found.at);
+    map.setView(found.at, 17);
+    say(found.approx ? '⚠️ Không tìm được phường/xã, hãy kiểm tra ghim.' : 'Đã dời ghim theo tọa độ.');
   });
   form.elements.gmaps.addEventListener('input', async (event) => {
     const mine = ++request;

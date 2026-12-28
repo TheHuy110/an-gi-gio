@@ -1,6 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, CENTER, tagText } from './config.js';
-import { isShortLink, parseMapsUrl, addressQueries, formatOsmAddress } from './gmaps.js';
+import { isShortLink, parseMapsUrl, parseCoords, addressQueries, formatOsmAddress } from './gmaps.js';
+import { parsePlusCode, provinceCenter, decodePlusCode, plusCodeAt } from './pluscode.js';
 import { HCM, provinceAt } from './provinces.js';
 import { addBasemap } from './basemap.js';
 
@@ -44,6 +45,21 @@ export async function findAddress(address, isStale) {
     if (at) return { at, area };
   }
   return null;
+}
+
+// Đọc ô Tọa độ: cặp số hoặc Plus Code. null = không đúng dạng; { error } hoặc { at, approx }.
+export async function readPosition(text, isStale) {
+  const pair = parseCoords(text);
+  if (pair) return { at: pair };
+  const plus = parsePlusCode(text);
+  if (!plus) return null;
+  if (plus.full) return { at: decodePlusCode(plus.code) };
+  if (!plus.area) return { error: 'Plus Code ngắn cần kèm khu vực, ví dụ: QMP9+Q2 Nhiêu Lộc, Hồ Chí Minh' };
+  let hit = null;
+  try { hit = await findAddress(plus.area, isStale); } catch { /* dùng giữa tỉnh */ }
+  if (hit && !hit.area) return { at: decodePlusCode(plus.code, hit.at) };
+  const ref = hit?.at || provinceCenter(plus.area);
+  return ref ? { at: decodePlusCode(plus.code, ref), approx: true } : { error: 'Không nhận ra khu vực của Plus Code.' };
 }
 
 // Lấy địa chỉ gần đúng từ tọa độ (Nominatim), dùng khi link không kèm địa chỉ.
@@ -157,6 +173,19 @@ function areaText(p) {
   return old === HCM || !old ? [p.district, old] : [old];
 }
 
+// Plus Code tính từ ghim, bấm để chép rồi dán vào Google Maps.
+function plusCodeLine(p) {
+  const code = plusCodeAt(p.lat, p.lng);
+  const button = el('button', { type: 'button', textContent: 'Chép', ariaLabel: `Chép Plus Code ${code}` });
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      button.textContent = 'Đã chép';
+    } catch { prompt('Chép Plus Code này:', code); }
+  };
+  return el('p', { className: 'meta' }, `Plus Code: ${code} `, button);
+}
+
 export function placeCard(p, extra = [], { photos = true } = {}) {
   // Chưa có link thì tạo link tìm trên Google Maps theo tên + địa chỉ.
   const mapsUrl = p.gmaps_url || (p.address
@@ -170,6 +199,7 @@ export function placeCard(p, extra = [], { photos = true } = {}) {
     hoursWarning(p),
     p.dishes?.length ? el('p', { textContent: p.dishes.join(', ') }) : null,
     p.address ? el('p', { className: 'meta', textContent: p.address }) : null,
+    p.lat == null ? null : plusCodeLine(p),
     mapsUrl ? el('p', {}, el('a', { href: mapsUrl, target: '_blank', rel: 'noopener', textContent: 'Mở trong Google Maps' })) : null,
     ...extra,
   );
