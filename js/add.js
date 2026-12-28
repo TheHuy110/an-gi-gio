@@ -199,6 +199,7 @@ async function readLink() {
   if (!address || current !== request) return;
   autofill('address', address);
   fillDistrict();
+  if (source === 'code') return;
   say(`${done} Địa chỉ lấy từ OpenStreetMap, có thể chưa đúng.`);
 }
 form.elements.gmaps.addEventListener('input', readLink);
@@ -245,7 +246,11 @@ async function readCoords() {
   map.setView(found.at, 17);
   say(found.approx ? '⚠️ Không tìm được phường/xã, ghim có thể sai. Hãy kiểm tra trên bản đồ.' : '✅ Đã ghim đúng vị trí.');
   // Địa chỉ tạm từ OpenStreetMap là của ghim cũ: lấy lại theo ghim mới.
-  if (!found.approx) fillOsmAddress(found.at, stale);
+  if (!found.approx) {
+    // Đã ghim đúng: bỏ các dòng nhắc "ghim gần đúng" của link / địa chỉ.
+    linkStatus.textContent = addressStatus.textContent = '';
+    fillOsmAddress(found.at, stale);
+  }
   return !found.approx;
 }
 async function fillOsmAddress(at, stale) {
