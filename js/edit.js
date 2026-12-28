@@ -5,6 +5,7 @@ import { districtAt } from './district.js';
 import { HCM, provinceAt } from './provinces.js';
 import { DISTRICTS, DISH_TYPES } from './config.js';
 import { tagField } from './tags.js';
+import { encodePlusCode } from './pluscode.js';
 
 const SETS = [['dish_photos', 'Ảnh món'], ['photos', 'Ảnh menu / quán']];
 const label = (text, input) => el('label', {}, text, input);
@@ -37,6 +38,8 @@ export function editBox(p, { admin = false, onSaved } = {}) {
   const mapBox = el('div', { className: 'map small' });
   const status = el('p', { role: 'status' });
   const button = el('button', { type: 'submit', textContent: admin ? 'Lưu' : 'Gửi chỉnh sửa' });
+  // Chỉ lưu tọa độ, nên mã được tính lại từ ghim đã xác nhận. defaultValue để form.reset() không xóa.
+  const code = p.pin_exact ? encodePlusCode(p.lat, p.lng) : '';
   const form = el('form', {},
     label('Tên quán', input('name', p.name, { maxLength: 120 })),
     label('Món (cách nhau bằng dấu phẩy)', input('dishes', p.dishes?.join(', '), { maxLength: 600 })),
@@ -47,7 +50,8 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     label('Mở cửa', input('open_time', time(p.open_time), { type: 'time' })),
     label('Đóng cửa (24 giờ: giống giờ mở)', input('close_time', time(p.close_time), { type: 'time' })),
     label('Link Google Maps', input('gmaps', p.gmaps_url, { maxLength: 2500 })),
-    label('Plus Code', input('coords', '', { maxLength: 200, placeholder: 'QMP9+Q2 Nhiêu Lộc, Hồ Chí Minh' })),
+    label('Plus Code', input('coords', '', { defaultValue: code, maxLength: 200, placeholder: 'QMP9+Q2 Nhiêu Lộc, Hồ Chí Minh' })),
+    code ? el('p', { className: 'meta', textContent: '✅ Vị trí đã xác nhận.' }) : null,
     el('p', { className: 'meta', textContent: 'Vị trí: dán tọa độ, kéo ghim hoặc bấm lên bản đồ.' }),
     mapBox, ...photoFields, button, status);
   const say = (msg) => { status.textContent = msg; };
@@ -57,7 +61,10 @@ export function editBox(p, { admin = false, onSaved } = {}) {
   let pin = null;
   let moved = false;
   let exact = false; // ghim mới lấy từ Plus Code, tọa độ, link chính xác hoặc admin đặt tay
+  let lookup = null; // lần đọc Plus Code đang chạy
+  let badCode = false; // mã vừa nhập chưa dời được ghim
   const setPin = (latlng, isExact = admin) => {
+    badCode = false;
     pin.setLatLng(latlng);
     moved = true;
     exact = isExact;
@@ -77,17 +84,24 @@ export function editBox(p, { admin = false, onSaved } = {}) {
   });
 
   let request = 0;
-  form.elements.coords.addEventListener('input', async (event) => {
-    if (!map || !event.target.value.trim()) return;
+  async function readCoords(text) {
+    badCode = false;
+    if (!map || !text) return;
     const mine = ++request; // thay cho lần đọc link đang chạy
-    const found = await readPosition(event.target.value, () => mine !== request);
-    if (mine !== request || !found) return;
-    if (found.error) return say(found.error);
-    if (!inVietnam(...found.at)) return say('Tọa độ nằm ngoài Việt Nam.');
+    say('Đang tìm vị trí…');
+    const found = await readPosition(text, () => mine !== request);
+    if (mine !== request) return;
+    const error = !found ? 'Chưa đúng dạng Plus Code.'
+      : found.error || (!inVietnam(...found.at) && 'Tọa độ nằm ngoài Việt Nam.');
+    if (error) {
+      badCode = true;
+      return say(error);
+    }
     setPin(found.at, !found.approx);
     map.setView(found.at, 17);
     say(found.approx ? '⚠️ Không tìm được phường/xã, hãy kiểm tra ghim.' : 'Đã dời ghim theo tọa độ.');
-  });
+  }
+  form.elements.coords.addEventListener('input', (event) => { lookup = readCoords(event.target.value.trim()); });
   form.elements.gmaps.addEventListener('input', async (event) => {
     const mine = ++request;
     const url = findMapsUrl(event.target.value);
@@ -174,6 +188,8 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     event.preventDefault();
     button.disabled = true;
     try {
+      await lookup;
+      if (badCode) throw new Error('Plus Code chưa dùng được, hãy sửa lại hoặc kéo ghim.');
       const row = changes();
       const { removed, result } = plan();
       if (!Object.keys(row).length && !removed.length && !result.some((r) => r.files.length)) {

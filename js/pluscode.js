@@ -24,6 +24,9 @@ export function provinceCenter(area) {
   return [(s + n) / 2, (w + e) / 2];
 }
 
+// Mã đầy đủ của tọa độ đã lưu, để ô Plus Code hiện lại.
+export const encodePlusCode = (lat, lng) => olc.encode(lat, lng, 11);
+
 // Mã ngắn cần một điểm tham chiếu gần đó (trong khoảng 50 km).
 export function decodePlusCode(code, ref) {
   const full = olc.isFull(code) ? code : olc.recoverNearest(code, ref[0], ref[1]);

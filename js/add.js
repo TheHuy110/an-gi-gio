@@ -45,6 +45,8 @@ form.elements.address.addEventListener('input', fillDistrict);
 // Ghim chưa chắc đúng (hoặc link không có vị trí) thì cảnh báo và hướng dẫn lấy Plus Code.
 const pinHint = document.getElementById('pin-hint');
 let needsCoords = false;
+let lookup = null; // lần đọc Plus Code đang chạy
+let badCode = false; // mã vừa nhập chưa dời được ghim
 let helped = false; // hộp thoại chỉ tự mở một lần cho mỗi quán
 function openHelp() {
   const link = findMapsUrl(form.elements.gmaps.value);
@@ -52,7 +54,8 @@ function openHelp() {
     mapsUrl: link || mapsSearchUrl(form.elements.name.value.trim(), form.elements.address.value.trim()),
     onSubmit: async (text, say) => {
       form.elements.coords.value = text;
-      const exact = await readCoords();
+      lookup = readCoords();
+      const exact = await lookup;
       if (!exact) say(coordsStatus.textContent);
       return exact;
     },
@@ -73,8 +76,9 @@ function updateHint() {
 // 'osm' (OpenStreetMap tìm đúng số nhà), 'search' (gần đúng, vd chỉ đúng đường) hay 'area' (chỉ tới khu vực, phải kéo lại).
 let source = '';
 function setPin(latlng, from = 'user') {
+  badCode = false;
   if (pin) pin.setLatLng(latlng);
-  else pin = L.marker(latlng, { draggable: true }).addTo(map).on('dragend', () => { source = 'user'; fillDistrict(); updateHint(); });
+  else pin = L.marker(latlng, { draggable: true }).addTo(map).on('dragend', () => { badCode = false; source = 'user'; fillDistrict(); updateHint(); });
   source = from;
   fillDistrict();
   updateHint();
@@ -228,6 +232,7 @@ function resetForm() {
   updateHint();
   addressStatus.textContent = '';
   coordsRun++;
+  badCode = false;
   coordsStatus.textContent = '';
   fillDistrict();
 }
@@ -240,13 +245,15 @@ async function readCoords() {
   const stale = () => current !== coordsRun;
   const text = form.elements.coords.value.trim();
   const say = (msg) => { coordsStatus.textContent = msg; };
+  const reject = (msg) => { badCode = true; say(msg); };
+  badCode = false;
   if (!text) return say('');
   say('Đang tìm vị trí…');
   const found = await readPosition(text, stale);
   if (stale()) return;
-  if (!found) return say('Chưa đúng dạng, ví dụ: QMP9+Q2 Nhiêu Lộc, Hồ Chí Minh');
-  if (found.error) return say(found.error);
-  if (!inVietnam(...found.at)) return say('Tọa độ nằm ngoài Việt Nam.');
+  if (!found) return reject('Chưa đúng dạng, ví dụ: QMP9+Q2 Nhiêu Lộc, Hồ Chí Minh');
+  if (found.error) return reject(found.error);
+  if (!inVietnam(...found.at)) return reject('Tọa độ nằm ngoài Việt Nam.');
   search++; // vị trí dán tay thay cho lần tìm địa chỉ đang chạy
   setPin(found.at, found.approx ? 'search' : 'code');
   map.setView(found.at, 17);
@@ -266,7 +273,7 @@ async function fillOsmAddress(at, stale) {
   autofill('address', address);
   fillDistrict();
 }
-form.elements.coords.addEventListener('input', readCoords);
+form.elements.coords.addEventListener('input', () => { lookup = readCoords(); });
 document.getElementById('locate').addEventListener('click', async () => {
   try {
     const here = await getPosition();
@@ -277,6 +284,12 @@ document.getElementById('locate').addEventListener('click', async () => {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  const button = form.querySelector('[type=submit]');
+  if (button.disabled) return;
+  // Chờ tra xong Plus Code rồi mới lấy vị trí ghim.
+  button.disabled = true;
+  await lookup;
+  button.disabled = false;
   const f = form.elements;
   const dishes = splitDishes(f.dishes.value);
   const link = findMapsUrl(f.gmaps.value);
@@ -287,13 +300,13 @@ form.addEventListener('submit', async (event) => {
   if (!f.name.value.trim()) return fail('Hãy nhập tên quán.');
   if (f.gmaps.value.trim() && !link) return fail('Link Google Maps không hợp lệ. Sửa lại hoặc để trống.');
   if (dishes.length > 15) return fail('Tối đa 15 món.');
+  if (badCode) return fail('Plus Code chưa dùng được, hãy sửa lại hoặc kéo ghim.');
   if (!at) return fail('Hãy ghim vị trí quán trên bản đồ.');
   if (source === 'area') return fail('Ghim mới ở mức khu vực, hãy kéo đến đúng quán.');
   if (!inVietnam(at.lat, at.lng)) return fail('Hiện chỉ nhận quán ở Việt Nam.');
   if (files.length > 3 || dishFiles.length > 3) return fail('Tối đa 3 ảnh mỗi loại.');
   if (!f.open_time.value !== !f.close_time.value) return fail('Nhập cả giờ mở và giờ đóng, hoặc để trống cả hai.');
 
-  const button = form.querySelector('[type=submit]');
   button.disabled = true;
   status.textContent = 'Đang gửi…';
   try {
