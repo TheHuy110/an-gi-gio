@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, CENTER, tagText } from './config.js';
 import { isShortLink, parseMapsUrl, parseCoords, addressQueries, formatOsmAddress } from './gmaps.js';
-import { parsePlusCode, provinceCenter, decodePlusCode, plusCodeAt } from './pluscode.js';
+import { parsePlusCode, provinceCenter, decodePlusCode } from './pluscode.js';
 import { HCM, provinceAt } from './provinces.js';
 import { addBasemap } from './basemap.js';
 
@@ -173,19 +173,6 @@ function areaText(p) {
   return old === HCM || !old ? [p.district, old] : [old];
 }
 
-// Plus Code tính từ ghim, bấm để chép rồi dán vào Google Maps.
-function plusCodeLine(p) {
-  const code = plusCodeAt(p.lat, p.lng);
-  const button = el('button', { type: 'button', textContent: 'Chép', ariaLabel: `Chép Plus Code ${code}` });
-  button.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      button.textContent = 'Đã chép';
-    } catch { prompt('Chép Plus Code này:', code); }
-  };
-  return el('p', { className: 'meta' }, `Plus Code: ${code} `, button);
-}
-
 export function placeCard(p, extra = [], { photos = true } = {}) {
   // Chưa có link thì tạo link tìm trên Google Maps theo tên + địa chỉ.
   const mapsUrl = p.gmaps_url || (p.address
@@ -199,7 +186,6 @@ export function placeCard(p, extra = [], { photos = true } = {}) {
     hoursWarning(p),
     p.dishes?.length ? el('p', { textContent: p.dishes.join(', ') }) : null,
     p.address ? el('p', { className: 'meta', textContent: p.address }) : null,
-    p.lat == null ? null : plusCodeLine(p),
     mapsUrl ? el('p', {}, el('a', { href: mapsUrl, target: '_blank', rel: 'noopener', textContent: 'Mở trong Google Maps' })) : null,
     ...extra,
   );

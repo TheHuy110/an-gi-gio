@@ -47,14 +47,7 @@ let needsCoords = false;
 function updateHint() {
   pinHint.hidden = !(source === 'search' || source === 'area' || (!pin && needsCoords));
   if (pinHint.hidden) return pinHint.replaceChildren();
-  const link = findMapsUrl(form.elements.gmaps.value);
-  pinHint.replaceChildren(
-    el('p', { className: 'warn', textContent: pin ? '⚠️ Ghim này chưa chính xác. Dán tọa độ hoặc Plus Code để ghim đúng quán:' : '⚠️ Chưa có vị trí. Dán tọa độ hoặc Plus Code để ghim quán:' }),
-    el('ol', {},
-      el('li', {}, link ? el('a', { href: link, target: '_blank', rel: 'noopener', textContent: 'Mở quán trong Google Maps' }) : 'Mở quán trong Google Maps'),
-      el('li', { textContent: 'Nhấn giữ vào quán (máy tính: bấm chuột phải), chép dãy số hoặc Plus Code.' }),
-      el('li', { textContent: 'Dán vào ô Tọa độ / Plus Code ngay bên dưới.' })),
-  );
+  pinHint.replaceChildren(el('p', { className: 'warn', textContent: pin ? '⚠️ Ghim này chưa chính xác. Dán Plus Code để ghim đúng quán.' : '⚠️ Chưa có vị trí. Dán Plus Code để ghim quán.' }));
 }
 
 // Ai đặt ghim: 'user', 'link', 'search' (theo đường) hay 'area' (chỉ tới khu vực, phải kéo lại).
@@ -207,23 +200,22 @@ function resetForm() {
   updateHint();
   addressStatus.textContent = '';
   coordsRun++;
-  coordsStatus.textContent = coordsHelp;
+  coordsStatus.textContent = '';
   fillDistrict();
 }
 map.on('click', (e) => setPin(e.latlng));
 const coordsStatus = document.getElementById('coords-status');
-const coordsHelp = coordsStatus.textContent;
 let coordsRun = 0;
 form.elements.coords.addEventListener('input', async () => {
   const current = ++coordsRun;
   const stale = () => current !== coordsRun;
   const text = form.elements.coords.value.trim();
   const say = (msg) => { coordsStatus.textContent = msg; };
-  if (!text) return say(coordsHelp);
+  if (!text) return say('');
   say('Đang tìm vị trí…');
   const found = await readPosition(text, stale);
   if (stale()) return;
-  if (!found) return say('Chưa đúng dạng, ví dụ: 10.29123, 105.76123 hoặc QMP9+Q2 Nhiêu Lộc, Hồ Chí Minh');
+  if (!found) return say('Chưa đúng dạng, ví dụ: QMP9+Q2 Nhiêu Lộc, Hồ Chí Minh');
   if (found.error) return say(found.error);
   if (!inVietnam(...found.at)) return say('Tọa độ nằm ngoài Việt Nam.');
   search++; // vị trí dán tay thay cho lần tìm địa chỉ đang chạy

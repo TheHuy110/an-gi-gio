@@ -47,7 +47,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     label('Mở cửa', input('open_time', time(p.open_time), { type: 'time' })),
     label('Đóng cửa (24 giờ: giống giờ mở)', input('close_time', time(p.close_time), { type: 'time' })),
     label('Link Google Maps', input('gmaps', p.gmaps_url, { maxLength: 2500 })),
-    label('Tọa độ / Plus Code', input('coords', '', { maxLength: 200, placeholder: '10.29123, 105.76123 hoặc Plus Code' })),
+    label('Plus Code', input('coords', '', { maxLength: 200, placeholder: 'QMP9+Q2 Nhiêu Lộc, Hồ Chí Minh' })),
     el('p', { className: 'meta', textContent: 'Vị trí: dán tọa độ, kéo ghim hoặc bấm lên bản đồ.' }),
     mapBox, ...photoFields, button, status);
   const say = (msg) => { status.textContent = msg; };

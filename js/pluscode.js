@@ -30,5 +30,3 @@ export function decodePlusCode(code, ref) {
   const { latitudeCenter, longitudeCenter } = olc.decode(full);
   return [Number(latitudeCenter.toFixed(6)), Number(longitudeCenter.toFixed(6))];
 }
-
-export const plusCodeAt = (lat, lng) => olc.encode(lat, lng);
