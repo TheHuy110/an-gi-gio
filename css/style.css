@@ -69,7 +69,7 @@ dialog > .close { float: right; }
 #start h2 { margin-top: 0; font-size: 1.3rem; }
 #start select { width: 100%; }
 #start .row { justify-content: center; }
-.qr { display: block; width: min(240px, 100%); margin: 12px auto; border-radius: 10px; }
+.qr { display: block; width: min(280px, 100%); margin: 12px auto; border-radius: 10px; image-rendering: pixelated; }
 dialog .card { border: 0; padding: 0; }
 .pin-help h3 { margin-top: 0; }
 .pin-help ol { padding-left: 20px; }

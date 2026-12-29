@@ -22,6 +22,6 @@ Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. All of
 - The map re-fits only on province or district change (`render(true)`); other filters keep the view. View + filters persist per tab (`keepView`).
 - Big category has two synced controls (`#groups` buttons, `#group` select, via `chooseGroup`). No sort dropdown: nearest if location known, else newest; rating sort (`#best`) shows and applies in list view only.
 - Ratings: `taste`/`price`/`space` 1..10 on sliders, one sentence per step (`CRITERIA`); untouched slider can't submit. Threshold, per-criterion high/low trim and `hidden` (<5.0, never deleted) live only in the `places_with_rating` view; legacy `stars` is unused.
-- Share links use `?quan=<id>` (view a place); `?place=<id>` is the duplicate warning's edit link. The site QR is `img/qr.png`.
+- Share links use `?quan=<id>` (view a place); `?place=<id>` is the duplicate warning's edit link. Share buttons (site and place) open `openShare`: QR generated from the link (js/qrcode.js, vendored), never a static QR image.
 - Basemap (js/basemap.js): OpenFreeMap vector without POI icons by default, no switch button (rejected); OSM raster on weak network/device, error or 4.5s timeout (`?map=osm` forces it).
 - Plus Code is not stored: the edit form re-encodes it from a `pin_exact` pin (`encodePlusCode`). Submit must await the pending code lookup and block on a bad code.

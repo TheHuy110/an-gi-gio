@@ -1,4 +1,5 @@
 import { db, ensureUser, el, placeCard, makeMap, getPosition, distanceKm, isOpenNow, shareLink, hasHours, hoursWarning, directionsUrl, photoUrl, photoStrip, isAdmin } from './common.js';
+import { qrcode } from './qrcode.js';
 import { editBox } from './edit.js';
 import { pinWarning, askPin } from './pinconfirm.js';
 import { score, ratingBox, missingInfo } from './rating.js';
@@ -88,7 +89,22 @@ function thumb(p) {
 const directions = (p) => el('a', { className: 'btn', href: directionsUrl(p), target: '_blank', rel: 'noopener', textContent: 'Chỉ đường' });
 const siteUrl = () => new URL('./', location.href).href;
 // ?quan=id mở quán để xem; ?place=id (cảnh báo trùng) mở thẳng phần sửa.
-const shareButton = (p, text) => el('button', { type: 'button', textContent: text, ariaLabel: `Chia sẻ ${p.name}`, onclick: () => shareLink(`${siteUrl()}?quan=${p.id}`, p.name) });
+const shareButton = (p, text, back) => el('button', { type: 'button', textContent: text, ariaLabel: `Chia sẻ ${p.name}`, onclick: () => openShare(`Chia sẻ ${p.name}`, `${siteUrl()}?quan=${p.id}`, p.name, back) });
+
+// Mã QR tạo ngay trên máy từ link; nền trắng, chừa viền 4 ô để máy nào cũng quét được.
+function openShare(heading, url, title, back) {
+  inDialog = null;
+  const qr = qrcode(0, 'M');
+  qr.addData(url);
+  qr.make();
+  $('dialog-body').replaceChildren(el('h3', { textContent: heading }),
+    el('img', { className: 'qr', src: qr.createDataURL(8, 32), alt: `Mã QR: ${title}` }),
+    el('p', { className: 'meta', textContent: url }),
+    el('div', { className: 'row' },
+      el('button', { type: 'button', className: 'btn', textContent: '🔗 Gửi link', onclick: () => shareLink(url, title) }),
+      back ? el('button', { type: 'button', textContent: '← Quay lại quán', onclick: back }) : null));
+  if (!$('dialog').open) $('dialog').showModal();
+}
 
 // Thẻ gọn: ảnh, tên, điểm, trạng thái. Thông tin còn lại nằm trong "Chi tiết" / "Menu".
 function card(p) {
@@ -121,7 +137,7 @@ function openDialog(p, menu = false, ask = !menu) {
       pinWarning(p, { admin, onSaved: saved }),
       photoStrip(p.dish_photos, `Món ở ${p.name}`),
       ratingBox(p, mine.get(p.id), (scores) => rate(p, scores)),
-      el('div', { className: 'row' }, directions(p), shareButton(p, '🔗 Chia sẻ quán')),
+      el('div', { className: 'row' }, directions(p), shareButton(p, '🔗 Chia sẻ quán', () => openDialog(p, false, false))),
       editBox(p, { admin, onSaved: saved }),
     ], { photos: false });
   }
@@ -319,15 +335,7 @@ $('surprise').addEventListener('click', () => {
   c.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
-$('share-site').addEventListener('click', () => {
-  inDialog = null;
-  // Mã QR: đặt ảnh vào img/qr.png; chưa có thì chỉ hiện link.
-  $('dialog-body').replaceChildren(el('h3', { textContent: 'Chia sẻ Ăn Gì Giờ' }),
-    el('img', { className: 'qr', src: 'img/qr.png', alt: 'Mã QR của trang web', onerror: (e) => e.target.remove() }),
-    el('p', { className: 'meta', textContent: siteUrl() }),
-    el('button', { type: 'button', className: 'btn', textContent: '🔗 Gửi link', onclick: () => shareLink(siteUrl(), 'Ăn Gì Giờ') }));
-  $('dialog').showModal();
-});
+$('share-site').addEventListener('click', () => openShare('Chia sẻ Ăn Gì Giờ', siteUrl(), 'Ăn Gì Giờ'));
 
 // Đến từ link chia sẻ quán: mở quán đó, đóng lại thì thấy nó trên bản đồ.
 const sharedId = new URLSearchParams(location.search).get('quan');
