@@ -114,3 +114,5 @@ form .map { margin: 12px 0; }
 .time > div { display: flex; align-items: center; gap: 4px; }
 .time input, details form .time input { width: 4.2em; text-align: center; }
 .row[hidden] { display: none; }
+/* Đã nhập giờ thì 00 trông như số đã điền. */
+.time input:not(:placeholder-shown) ~ input::placeholder { color: var(--text); opacity: 1; }
