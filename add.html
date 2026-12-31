@@ -31,11 +31,7 @@
       <label>Quận<select name="district"></select></label>
       <label>Địa chỉ<input name="address" maxlength="200" placeholder="Dán địa chỉ từ Google Maps"></label>
       <p id="address-status" class="meta" role="status"></p>
-      <div class="row">
-        <label>Mở cửa<input name="open_time" type="time"></label>
-        <label>Đóng cửa<input name="close_time" type="time"></label>
-      </div>
-      <p class="meta">Mở 24 giờ: nhập giờ mở và giờ đóng giống nhau.</p>
+      <div id="hours"></div>
       <p>Vị trí * — bấm lên bản đồ để ghim quán. Dán địa chỉ ở trên thì bản đồ tự tìm, nhớ kiểm tra lại.</p>
       <button type="button" id="locate">📍 Tôi đang ở quán</button>
       <div id="map" class="map"></div>

@@ -4,6 +4,7 @@ import { isShortLink, parseMapsUrl, parseCoords, addressQueries, sameHouse, form
 import { parsePlusCode, provinceCenter, decodePlusCode } from './pluscode.js';
 import { HCM, provinceAt } from './provinces.js';
 import { addBasemap } from './basemap.js';
+import { hasHours, hoursText, isOpenNow } from './hours.js';
 
 export const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -127,25 +128,9 @@ export const photoStrip = (paths, alt) => (paths?.length ? el('div', { className
   el('a', { href: photoUrl(path), target: '_blank', rel: 'noopener' },
     el('img', { src: photoUrl(path), alt, loading: 'lazy' })))) : null);
 export const directionsUrl = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
-export function hoursText(p) {
-  if (!p.open_time || !p.close_time) return 'Chưa rõ giờ';
-  if (p.open_time === p.close_time) return 'Mở 24 giờ';
-  return `${p.open_time.slice(0, 5)} – ${p.close_time.slice(0, 5)}`;
-}
-
-export const hasHours = (p) => Boolean(p.open_time && p.close_time);
+export { hasHours, hoursText, isOpenNow };
 export const hoursWarning = (p) => (hasHours(p) ? null
   : el('p', { className: 'warn', textContent: '⚠️ Chưa rõ giờ, hãy kiểm tra trước khi đi' }));
-
-// Chưa rõ giờ thì coi như đang mở (kèm cảnh báo hoursWarning).
-export function isOpenNow(p, date = new Date()) {
-  if (!hasHours(p)) return true;
-  const now = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
-  const open = p.open_time.slice(0, 5);
-  const close = p.close_time.slice(0, 5);
-  if (open === close) return true; // mở 24 giờ
-  return open < close ? now >= open && now < close : now >= open || now < close;
-}
 
 export function distanceKm(a, b) {
   const rad = (d) => (d * Math.PI) / 180;

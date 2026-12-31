@@ -5,6 +5,7 @@ import { HCM, provinceAt } from './provinces.js';
 import { DISTRICTS, DISH_TYPES } from './config.js';
 import { tagField } from './tags.js';
 import { suggest } from './suggest.js';
+import { hoursField } from './hours.js';
 import { pinHelp, mapsSearchUrl } from './pinhelp.js';
 
 const form = document.getElementById('form');
@@ -13,6 +14,7 @@ const fill = (select, values) => select.append(new Option('— Chọn —', ''),
 fill(form.elements.dish_type, DISH_TYPES);
 const tags = tagField(document.getElementById('tags'));
 fill(form.elements.district, DISTRICTS);
+const hours = hoursField(document.getElementById('hours'));
 
 const map = makeMap('map');
 let pin = null;
@@ -305,7 +307,12 @@ form.addEventListener('submit', async (event) => {
   if (source === 'area') return fail('Ghim mới ở mức khu vực, hãy kéo đến đúng quán.');
   if (!inVietnam(at.lat, at.lng)) return fail('Hiện chỉ nhận quán ở Việt Nam.');
   if (files.length > 3 || dishFiles.length > 3) return fail('Tối đa 3 ảnh mỗi loại.');
-  if (!f.open_time.value !== !f.close_time.value) return fail('Nhập cả giờ mở và giờ đóng, hoặc để trống cả hai.');
+  let times;
+  try {
+    times = hours.get();
+  } catch (e) {
+    return fail(e.message);
+  }
 
   button.disabled = true;
   status.textContent = 'Đang gửi…';
@@ -324,7 +331,8 @@ form.addEventListener('submit', async (event) => {
       dish_type: f.dish_type.value || null, district: f.district.value || null,
       ...(link && { gmaps_url: link }),
       address: f.address.value.trim() || null, lat: at.lat, lng: at.lng, pin_exact: exact,
-      open_time: f.open_time.value || null, close_time: f.close_time.value || null, photos, ...(dishPhotos.length && { dish_photos: dishPhotos }),
+      open_time: times.open_time, close_time: times.close_time,
+      ...(times.open_time2 && { open_time2: times.open_time2, close_time2: times.close_time2 }), photos, ...(dishPhotos.length && { dish_photos: dishPhotos }),
       ...(gmapsId && { gmaps_id: gmapsId }),
       ...(tags.get().length && { tags: tags.get() }),
       ...(admin && { status: 'approved' }),

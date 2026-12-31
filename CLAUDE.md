@@ -25,3 +25,4 @@ Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. All of
 - Share links use `?quan=<id>` (view a place); `?place=<id>` is the duplicate warning's edit link. Share buttons (site and place) open `openShare`: QR generated from the link (js/qrcode.js, vendored), never a static QR image.
 - Basemap (js/basemap.js): OpenFreeMap vector without POI icons by default, no switch button (rejected); OSM raster on weak network/device, error or 4.5s timeout (`?map=osm` forces it).
 - Plus Code is not stored: the edit form re-encodes it from a `pin_exact` pin (`encodePlusCode`). Submit must await the pending code lookup and block on a bad code.
+- Opening hours: two periods max (`open_time2`/`close_time2`), all logic and the hour:minute input in js/hours.js (no native `type=time`: rejected). A suggestion with `open_time` replaces both periods.

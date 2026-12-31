@@ -108,3 +108,9 @@ form .map { margin: 12px 0; }
 .rate output { display: block; min-height: 2.6em; text-align: center; }
 /* Nút cập nhật / lời nhắn nổi ở đáy màn hình */
 .toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 1100; margin: 0; padding: 8px 16px; max-width: 90vw; width: max-content; background: #140d0a; color: #fff; border: 1px solid var(--accent); border-radius: 20px; }
+
+/* Ô giờ : phút */
+.time { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
+.time > div { display: flex; align-items: center; gap: 4px; }
+.time input, details form .time input { width: 4.2em; text-align: center; }
+.row[hidden] { display: none; }

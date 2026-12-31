@@ -55,6 +55,13 @@ alter table public.places add constraint places_dish_photos_check
 -- Tag cố định (js/config.js).
 alter table public.places add column if not exists tags text[] not null default '{}';
 
+-- Đợt mở cửa thứ 2 (quán nghỉ trưa).
+alter table public.places add column if not exists open_time2 time;
+alter table public.places add column if not exists close_time2 time;
+alter table public.places drop constraint if exists places_hours2;
+alter table public.places add constraint places_hours2 check (
+  (open_time2 is null) = (close_time2 is null) and (open_time2 is null or open_time is not null));
+
 -- Thông tin người dùng sửa / bổ sung, chờ admin duyệt. Cột null = không đổi.
 create table if not exists public.suggestions (
   id uuid primary key default gen_random_uuid(),
@@ -86,6 +93,11 @@ alter table public.suggestions drop constraint if exists suggestions_check1; -- 
 alter table public.suggestions drop constraint if exists suggestions_not_empty;
 alter table public.suggestions drop constraint if exists suggestions_hours;
 alter table public.suggestions add constraint suggestions_hours check ((open_time is null) = (close_time is null));
+alter table public.suggestions add column if not exists open_time2 time;
+alter table public.suggestions add column if not exists close_time2 time;
+alter table public.suggestions drop constraint if exists suggestions_hours2;
+alter table public.suggestions add constraint suggestions_hours2 check (
+  (open_time2 is null) = (close_time2 is null) and (open_time2 is null or open_time is not null));
 
 -- Chuyển loại cũ sang loại mới + tag. Chạy lại không đổi gì thêm.
 create or replace function pg_temp.new_type(t text) returns text language sql immutable as
@@ -354,6 +366,9 @@ begin
     address = coalesce(s.address, p.address),
     open_time = coalesce(s.open_time, p.open_time),
     close_time = coalesce(s.close_time, p.close_time),
+    -- Giờ đi theo bộ: gửi giờ mới thì thay cả đợt 2 (kể cả bỏ đợt 2).
+    open_time2 = case when s.open_time is null then p.open_time2 else s.open_time2 end,
+    close_time2 = case when s.open_time is null then p.close_time2 else s.close_time2 end,
     gmaps_url = coalesce(s.gmaps_url, p.gmaps_url),
     lat = coalesce(s.lat, p.lat),
     lng = coalesce(s.lng, p.lng),

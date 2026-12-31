@@ -6,6 +6,7 @@ import { HCM, provinceAt } from './provinces.js';
 import { DISTRICTS, DISH_TYPES } from './config.js';
 import { tagField } from './tags.js';
 import { encodePlusCode } from './pluscode.js';
+import { hoursField } from './hours.js';
 
 const SETS = [['dish_photos', 'Ảnh món'], ['photos', 'Ảnh menu / quán']];
 const label = (text, input) => el('label', {}, text, input);
@@ -16,7 +17,6 @@ const select = (name, values, current) => {
   node.value = current || '';
   return node;
 };
-const time = (t) => (t ? t.slice(0, 5) : '');
 
 export function editBox(p, { admin = false, onSaved } = {}) {
   // Ảnh đang có: giữ, gỡ (để thay), hoặc admin chuyển qua loại kia.
@@ -35,6 +35,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
 
   const tagBox = el('div');
   const tags = tagField(tagBox, p.tags || []);
+  const hoursBox = el('div');
   const mapBox = el('div', { className: 'map small' });
   const status = el('p', { role: 'status' });
   const button = el('button', { type: 'submit', textContent: admin ? 'Lưu' : 'Gửi chỉnh sửa' });
@@ -47,13 +48,13 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     tagBox,
     label('Quận', select('district', DISTRICTS, p.district)),
     label('Địa chỉ', input('address', p.address, { maxLength: 200 })),
-    label('Mở cửa', input('open_time', time(p.open_time), { type: 'time' })),
-    label('Đóng cửa (24 giờ: giống giờ mở)', input('close_time', time(p.close_time), { type: 'time' })),
+    hoursBox,
     label('Link Google Maps', input('gmaps', p.gmaps_url, { maxLength: 2500 })),
     label('Plus Code', input('coords', '', { defaultValue: code, maxLength: 200, placeholder: 'QMP9+Q2 Nhiêu Lộc, Hồ Chí Minh' })),
     code ? el('p', { className: 'meta', textContent: '✅ Vị trí đã xác nhận.' }) : null,
     el('p', { className: 'meta', textContent: 'Vị trí: dán tọa độ, kéo ghim hoặc bấm lên bản đồ.' }),
     mapBox, ...photoFields, button, status);
+  const hours = hoursField(hoursBox, p);
   const say = (msg) => { status.textContent = msg; };
   form.elements.district.disabled = provinceAt(p.lat, p.lng) !== HCM;
 
@@ -149,11 +150,11 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     const chosen = tags.get();
     if (chosen.join() !== (p.tags || []).join() && (chosen.length || admin)) row.tags = chosen;
     for (const key of ['district', 'address']) set(key, value(key), p[key] || '');
-    const open = value('open_time');
-    const close = value('close_time');
-    if (!open !== !close) throw new Error('Nhập cả giờ mở và giờ đóng.');
-    if ((open !== time(p.open_time) || close !== time(p.close_time)) && (open || admin)) {
-      Object.assign(row, { open_time: open || null, close_time: close || null });
+    const times = hours.get();
+    if (Object.entries(times).some(([key, t]) => (t || '') !== (p[key]?.slice(0, 5) || '')) && (times.open_time || admin)) {
+      // Gửi cả bộ giờ; đợt 2 trống chỉ gửi khi database đã có cột.
+      const { open_time2, close_time2, ...main } = times;
+      Object.assign(row, main, (open_time2 || 'open_time2' in p) && { open_time2, close_time2 });
     }
     const link = findMapsUrl(value('gmaps'));
     if (value('gmaps') && !link) throw new Error('Link Google Maps không hợp lệ.');
