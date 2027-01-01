@@ -90,7 +90,7 @@ export function editBox(p, { admin = false, onSaved } = {}) {
     if (!map || !text) return;
     const mine = ++request; // thay cho lần đọc link đang chạy
     say('Đang tìm vị trí…');
-    const found = await readPosition(text, () => mine !== request);
+    const found = await readPosition(text, () => mine !== request, [p.lat, p.lng]);
     if (mine !== request) return;
     const error = !found ? 'Chưa đúng dạng Plus Code.'
       : found.error || (!inVietnam(...found.at) && 'Tọa độ nằm ngoài Việt Nam.');

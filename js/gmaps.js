@@ -1,4 +1,4 @@
-import { HCM, PROVINCES } from './provinces.js';
+import { HCM, matchProvince } from './provinces.js';
 // Đọc tọa độ, tên quán và địa chỉ từ chính địa chỉ link Google Maps (không tải trang).
 const ALLOWED = /^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.)?google\.com(\.vn)?\/maps|maps\.google\.com(\.vn)?[/?])/;
 const SHORT = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//;
@@ -87,10 +87,10 @@ export function addressQueries(address) {
     .filter((s) => s && !/^(việt nam|vietnam)$/i.test(s));
   if (!parts.length) return [];
   // Địa chỉ đã ghi tỉnh thành thì tìm theo đó, không thì mặc định TP.HCM.
-  const names = [...PROVINCES.new, ...PROVINCES.old];
-  const named = parts.slice(1).map((p) => p.replace(/^(thành phố|tp\.?|tỉnh)\s*/i, '').replace(/\s+\d+$/, ''));
-  const city = named.find((p) => names.includes(p)) || HCM;
-  const full = parts.some((p) => p.includes(city)) ? parts : [...parts, city];
+  const named = parts.map((p, i) => (i ? matchProvince(p) : ''));
+  const city = named.find(Boolean) || HCM;
+  const canon = parts.map((p, i) => named[i] || p);
+  const full = canon.some((p) => p.includes(city)) ? canon : [...canon, city];
   const [street, ...areas] = full;
   const road = street.replace(/^(số\s+)?\d[\w/-]*\s+/i, '');
   const near = areas.slice(-2); // bỏ phường/xã: tên cũ có thể không còn trên bản đồ

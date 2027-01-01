@@ -321,9 +321,24 @@ $('start-locate').addEventListener('click', async () => {
 $('start-close').addEventListener('click', () => $('start').close());
 // Đóng kiểu nào (kể cả phím Esc) cũng coi là đã trả lời.
 $('start').addEventListener('close', remember);
+// Quay hết mọi quán đang lọc rồi mới lặp lại; nhớ trên máy này.
+let picked = [];
+try { picked = JSON.parse(localStorage.getItem('picked')) || []; } catch { /* trình duyệt chặn lưu */ }
+function pickRandom() {
+  let left = shown.filter((p) => !picked.includes(p.id));
+  if (!left.length) {
+    const last = picked.at(-1);
+    picked = picked.filter((id) => !shown.some((p) => p.id === id));
+    left = shown.length > 1 ? shown.filter((p) => p.id !== last) : shown;
+  }
+  const p = left[Math.floor(Math.random() * left.length)];
+  picked.push(p.id);
+  try { localStorage.setItem('picked', JSON.stringify(picked)); } catch { /* chỉ nhớ đến khi đóng trang */ }
+  return p;
+}
 $('surprise').addEventListener('click', () => {
   if (!shown.length) return;
-  const p = shown[Math.floor(Math.random() * shown.length)];
+  const p = pickRandom();
   if ($('list').hidden) {
     map.setView([p.lat, p.lng], 16, { animate: false });
     select(p);

@@ -251,7 +251,8 @@ async function readCoords() {
   badCode = false;
   if (!text) return say('');
   say('Đang tìm vị trí…');
-  const found = await readPosition(text, stale);
+  const at = pin?.getLatLng();
+  const found = await readPosition(text, stale, at && [at.lat, at.lng]);
   if (stale()) return;
   if (!found) return reject('Chưa đúng dạng, ví dụ: QMP9+Q2 Nhiêu Lộc, Hồ Chí Minh');
   if (found.error) return reject(found.error);

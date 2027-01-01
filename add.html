@@ -40,9 +40,19 @@
       <button type="submit">Gửi quán</button>
       <p id="status" role="status"></p>
     </form>
+    <details id="bulk">
+      <summary>Thêm nhiều quán bằng link</summary>
+      <form>
+        <label>Link Google Maps, mỗi dòng một quán (tối đa 10)<textarea name="links" rows="6"></textarea></label>
+        <button type="submit">Thêm tất cả</button>
+        <p role="status"></p>
+        <ul></ul>
+      </form>
+    </details>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module" src="js/add.js"></script>
+  <script type="module" src="js/bulk.js"></script>
   <script type="module" src="js/pwa.js"></script>
 </body>
 </html>

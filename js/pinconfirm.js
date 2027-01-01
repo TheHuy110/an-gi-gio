@@ -8,7 +8,7 @@ const sent = new Set(); // đã gửi, đang chờ duyệt
 const unsure = (p) => p.pin_exact === false && !sent.has(p.id);
 
 async function save(p, text, say, { admin, onSaved }) {
-  const found = await readPosition(text, () => false);
+  const found = await readPosition(text, () => false, [p.lat, p.lng]);
   if (!found) return say('Chưa đúng dạng, ví dụ: QM7Q+56 Cau Ong Lanh, Ho Chi Minh');
   if (found.error) return say(found.error);
   if (found.approx) return say('Không tìm được phường/xã. Hãy chép cả dòng mã kèm khu vực.');

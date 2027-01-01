@@ -1,8 +1,8 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY, CENTER, tagText } from './config.js';
 import { isShortLink, parseMapsUrl, parseCoords, addressQueries, sameHouse, formatOsmAddress } from './gmaps.js';
-import { parsePlusCode, provinceCenter, decodePlusCode } from './pluscode.js';
-import { HCM, provinceAt } from './provinces.js';
+import { parsePlusCode, areaProvince, provinceCenter, decodePlusCode } from './pluscode.js';
+import { HCM, provinceAt, newProvince } from './provinces.js';
 import { addBasemap } from './basemap.js';
 import { hasHours, hoursText, isOpenNow } from './hours.js';
 
@@ -51,13 +51,17 @@ export async function findAddress(address, isStale) {
 }
 
 // Đọc ô Tọa độ: cặp số hoặc Plus Code. null = không đúng dạng; { error } hoặc { at, approx }.
-export async function readPosition(text, isStale) {
+// near = ghim đang có của quán: nếu cùng tỉnh thì giải mã ngắn theo nó, khỏi phụ thuộc mạng.
+export async function readPosition(text, isStale, near) {
   const pair = parseCoords(text);
   if (pair) return { at: pair };
   const plus = parsePlusCode(text);
   if (!plus) return null;
   if (plus.full) return { at: decodePlusCode(plus.code) };
   if (!plus.area) return { error: 'Plus Code ngắn cần kèm khu vực, ví dụ: QMP9+Q2 Nhiêu Lộc, Hồ Chí Minh' };
+  const named = areaProvince(plus.area);
+  const old = near && provinceAt(...near);
+  if (named && old && (old === named || newProvince(old) === named)) return { at: decodePlusCode(plus.code, near) };
   let hit = null;
   try { hit = await findAddress(plus.area, isStale); } catch { /* dùng giữa tỉnh */ }
   if (hit && !hit.area) return { at: decodePlusCode(plus.code, hit.at) };

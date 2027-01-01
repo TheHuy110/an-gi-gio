@@ -26,3 +26,6 @@ Static site (no build step) on GitHub Pages + Supabase. UI in Vietnamese. All of
 - Basemap (js/basemap.js): OpenFreeMap vector without POI icons by default, no switch button (rejected); OSM raster on weak network/device, error or 4.5s timeout (`?map=osm` forces it).
 - Plus Code is not stored: the edit form re-encodes it from a `pin_exact` pin (`encodePlusCode`). Submit must await the pending code lookup and block on a bad code.
 - Opening hours: two periods max (`open_time2`/`close_time2`), all logic and the hour:minute input in js/hours.js (no native `type=time`: rejected). A suggestion with `open_time` replaces both periods.
+- Short Plus Codes decode against the place's existing pin when its province matches (`readPosition` `near`), so a failed Nominatim lookup doesn't block. Match province names with `matchProvince` (unaccented/English phone text), never exact strings.
+- Bulk add (js/bulk.js, add.html): everyone, 10 links per batch; skips any duplicate match; failed lines stay in the box.
+- "Random" cycles through all filtered places before repeating (`pickRandom`, localStorage).

@@ -50,6 +50,12 @@ export const PROVINCES = { new: ordered(Object.keys(MERGED)), old: ordered(Objec
 const toNew = Object.fromEntries(Object.entries(MERGED).flatMap(([name, olds]) => olds.map((o) => [o, name])));
 export const newProvince = (old) => toNew[old] || '';
 
+// Điện thoại để tiếng Anh chép tên không dấu, vd "Ho Chi Minh City", "Hanoi": so bỏ dấu và bỏ chữ chỉ cấp.
+const key = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase()
+  .replace(/^\s*(thanh pho|tp\.?|tinh)\s+/, '').replace(/\s+(city|province)\b/, '').replace(/\d{5,6}\s*$/, '').replace(/[^a-z]/g, '');
+const byKey = new Map([...PROVINCES.new, ...PROVINCES.old].map((n) => [key(n), n]));
+export const matchProvince = (text) => byKey.get(key(text)) || '';
+
 // Khung bản đồ [[nam, tây], [bắc, đông]] của một tỉnh. Bỏ các đảo nhỏ ở xa (Hoàng Sa, Trường Sa…) để không bị thu quá nhỏ.
 export function provinceBounds(name, system) {
   const olds = system === 'new' ? MERGED[name] : [name];
