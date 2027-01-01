@@ -11,8 +11,8 @@ export const score = (p) => {
 function summary(p) {
   return el('div', {},
     el('p', {}, el('strong', { textContent: score(p) })),
-    p.rating_count ? el('ul', { className: 'scores' }, ...Object.entries(CRITERIA).map(([key, [title]]) =>
-      el('li', {}, el('span', { textContent: title }), el('strong', { textContent: p[key].toFixed(1) })))) : null,
+    p.rating_count ? el('ul', { className: 'scores' }, ...Object.entries(CRITERIA).map(([key, [title, examples]]) =>
+      el('li', {}, el('span', { textContent: `${title}: ${examples[Math.floor(p[key]) - 1]}` }), el('strong', { textContent: p[key].toFixed(1) })))) : null,
     p.rating_count < p.min_ratings ? el('p', { className: 'warn', textContent: `Chưa đủ đánh giá để chính xác (${p.rating_count}/${p.min_ratings}). Ăn thử rồi chấm điểm nhé!` }) : null,
     p.hidden ? el('p', { className: 'warn', textContent: 'Quán đang ẩn khỏi trang chính vì điểm dưới 5.' }) : null);
 }
